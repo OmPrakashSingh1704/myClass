@@ -256,6 +256,11 @@ select throws_ok(
   $i$ insert into public.batch_teachers (batch_id, teacher_id)
       values ('00000000-0000-0000-0000-0000000000bx','a0000000-0000-0000-0000-0000000000t2') $i$,
   '42501', null, 'T1 cannot assign T2');
+-- regression: a teacher cannot self-assign onto another teacher's batch (ownership takeover)
+select throws_ok(
+  $i$ insert into public.batch_teachers (batch_id, teacher_id)
+      values ('00000000-0000-0000-0000-0000000000by','a0000000-0000-0000-0000-0000000000t1') $i$,
+  '42501', null, 'T1 cannot self-assign onto Batch Y');
 -- T1 CAN enroll S1 into their own batch X (idempotent: row already exists -> still allowed by policy; use a fresh student)
 insert into public.students (id, institute_id, name, roll_no) values
   ('00000000-0000-0000-0000-0000000000s3', 'a0000000-0000-0000-0000-000000000001', 'S Three', 'R3');
@@ -332,12 +337,12 @@ create policy batches_delete on public.batches for delete
 alter table public.batch_teachers enable row level security;
 create policy batch_teachers_select on public.batch_teachers for select
   using (institute_id = public.jwt_institute_id());
+-- admin-only: teacher self-assignment happens ONLY via the create_batch SECURITY DEFINER RPC.
+-- (A teacher self-insert policy would let any teacher self-assign onto another teacher's batch.)
 create policy batch_teachers_insert on public.batch_teachers for insert
-  with check (institute_id = public.jwt_institute_id()
-              and (public.jwt_role() = 'admin' or teacher_id = auth.uid()));
+  with check (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin');
 create policy batch_teachers_delete on public.batch_teachers for delete
-  using (institute_id = public.jwt_institute_id()
-         and (public.jwt_role() = 'admin' or teacher_id = auth.uid()));
+  using (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin');
 
 -- STUDENTS (teacher creation goes through import_students RPC; no direct teacher insert)
 alter table public.students enable row level security;
@@ -396,10 +401,10 @@ select plan(4);
 
 insert into public.institutes (id, name) values ('c0000000-0000-0000-0000-000000000001', 'Inst C');
 insert into auth.users (id, email) values
-  ('c0000000-0000-0000-0000-0000000000t1', 'tc@t.dev'),
+  ('c0000000-0000-0000-0000-0000000000c1', 'tc@t.dev'),
   ('c0000000-0000-0000-0000-0000000000aa', 'ac@t.dev');
 insert into public.profiles (id, institute_id, role) values
-  ('c0000000-0000-0000-0000-0000000000t1', 'c0000000-0000-0000-0000-000000000001', 'teacher'),
+  ('c0000000-0000-0000-0000-0000000000c1', 'c0000000-0000-0000-0000-000000000001', 'teacher'),
   ('c0000000-0000-0000-0000-0000000000aa', 'c0000000-0000-0000-0000-000000000001', 'admin');
 
 create or replace function pg_temp.act(uid text, inst text, role text) returns void
@@ -410,13 +415,13 @@ language plpgsql as $$ begin
 end $$;
 
 -- Teacher creates a batch
-select pg_temp.act('c0000000-0000-0000-0000-0000000000t1','c0000000-0000-0000-0000-000000000001','teacher');
+select pg_temp.act('c0000000-0000-0000-0000-0000000000c1','c0000000-0000-0000-0000-000000000001','teacher');
 select lives_ok($r$ select public.create_batch('Algebra','Math','Mon 5pm') $r$, 'teacher can create a batch');
 -- Teacher is auto-assigned to the batch they created (they can now see it)
 select is((select count(*)::int from public.batches where name='Algebra'), 1, 'teacher sees their new batch');
 select is(
   (select count(*)::int from public.batch_teachers bt join public.batches b on b.id=bt.batch_id
-     where b.name='Algebra' and bt.teacher_id='c0000000-0000-0000-0000-0000000000t1'),
+     where b.name='Algebra' and bt.teacher_id='c0000000-0000-0000-0000-0000000000c1'),
   1, 'teacher auto-assigned to their batch');
 
 -- Admin creates a batch but is NOT auto-assigned (no batch_teachers row)
@@ -507,15 +512,15 @@ select plan(7);
 
 insert into public.institutes (id, name) values ('d0000000-0000-0000-0000-000000000001', 'Inst D');
 insert into auth.users (id, email) values
-  ('d0000000-0000-0000-0000-0000000000t1', 'td@t.dev'),
-  ('d0000000-0000-0000-0000-0000000000t2', 'td2@t.dev');
+  ('d0000000-0000-0000-0000-0000000000a1', 'td@t.dev'),
+  ('d0000000-0000-0000-0000-0000000000a2', 'td2@t.dev');
 insert into public.profiles (id, institute_id, role) values
-  ('d0000000-0000-0000-0000-0000000000t1', 'd0000000-0000-0000-0000-000000000001', 'teacher'),
-  ('d0000000-0000-0000-0000-0000000000t2', 'd0000000-0000-0000-0000-000000000001', 'teacher');
+  ('d0000000-0000-0000-0000-0000000000a1', 'd0000000-0000-0000-0000-000000000001', 'teacher'),
+  ('d0000000-0000-0000-0000-0000000000a2', 'd0000000-0000-0000-0000-000000000001', 'teacher');
 insert into public.batches (id, institute_id, name) values
   ('00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-000000000001', 'D Batch');
 insert into public.batch_teachers (institute_id, batch_id, teacher_id) values
-  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-0000000000t1');
+  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-0000000000a1');
 
 create or replace function pg_temp.act(uid text, inst text, role text) returns void
 language plpgsql as $$ begin
@@ -524,7 +529,7 @@ language plpgsql as $$ begin
     json_build_object('sub',uid,'institute_id',inst,'user_role',role)::text, true);
 end $$;
 
-select pg_temp.act('d0000000-0000-0000-0000-0000000000t1','d0000000-0000-0000-0000-000000000001','teacher');
+select pg_temp.act('d0000000-0000-0000-0000-0000000000a1','d0000000-0000-0000-0000-000000000001','teacher');
 
 -- First import: 2 valid rows + 1 missing-name row
 select is(
@@ -554,7 +559,7 @@ select is((select count(*)::int from public.students where institute_id='d000000
   1, 'no duplicate created on re-import');
 
 -- A teacher who does NOT own the batch is rejected
-select pg_temp.act('d0000000-0000-0000-0000-0000000000t2','d0000000-0000-0000-0000-000000000001','teacher');
+select pg_temp.act('d0000000-0000-0000-0000-0000000000a2','d0000000-0000-0000-0000-000000000001','teacher');
 select throws_ok(
   $r$ select public.import_students('00000000-0000-0000-0000-0000000000d1', $j$[{"name":"X"}]$j$::jsonb) $r$,
   '42501', null, 'non-owner teacher cannot import into the batch');

@@ -72,9 +72,11 @@ Helpers from Phase 0: `jwt_institute_id()`, `jwt_role()`. All policies first req
 
 **`batch_teachers`**
 - SELECT: any institute member (needed to compute ownership).
-- INSERT: admin (assign anyone in institute); teacher may insert a row only for
-  `teacher_id = auth.uid()` (self-assignment) on a batch in their institute.
-- DELETE: admin; teacher may remove their own assignment.
+- INSERT/DELETE: **admin only**. Teachers never write this table directly. A teacher's
+  self-assignment to a batch they create happens exclusively inside the `create_batch`
+  `SECURITY DEFINER` RPC (which bypasses RLS). A direct teacher self-insert policy was rejected in
+  adversarial review: it would let any teacher self-assign onto another teacher's batch and seize
+  its roster/students.
 
 **`students`**
 - SELECT: admin → all in institute; teacher → students enrolled in a batch the teacher owns

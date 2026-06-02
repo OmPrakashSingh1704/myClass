@@ -42,12 +42,12 @@ create policy batches_delete on public.batches for delete
 alter table public.batch_teachers enable row level security;
 create policy batch_teachers_select on public.batch_teachers for select
   using (institute_id = public.jwt_institute_id());
+-- admin-only: teacher self-assignment happens ONLY via the create_batch SECURITY DEFINER RPC.
+-- (A teacher self-insert policy would let any teacher self-assign onto another teacher's batch.)
 create policy batch_teachers_insert on public.batch_teachers for insert
-  with check (institute_id = public.jwt_institute_id()
-              and (public.jwt_role() = 'admin' or teacher_id = auth.uid()));
+  with check (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin');
 create policy batch_teachers_delete on public.batch_teachers for delete
-  using (institute_id = public.jwt_institute_id()
-         and (public.jwt_role() = 'admin' or teacher_id = auth.uid()));
+  using (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin');
 
 -- STUDENTS (teacher creation via import_students RPC; no direct teacher insert)
 alter table public.students enable row level security;

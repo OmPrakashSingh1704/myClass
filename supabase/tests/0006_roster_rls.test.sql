@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 insert into public.institutes (id, name) values
   ('a0000000-0000-0000-0000-000000000001', 'Inst A'),
@@ -72,6 +72,10 @@ select throws_ok(
   $i$ insert into public.batch_teachers (batch_id, teacher_id)
       values ('00000000-0000-0000-0000-000000000b01','a0000000-0000-0000-0000-00000000e002') $i$,
   '42501', null, 'T1 cannot assign T2');
+select throws_ok(
+  $i$ insert into public.batch_teachers (batch_id, teacher_id)
+      values ('00000000-0000-0000-0000-000000000b02','a0000000-0000-0000-0000-00000000e001') $i$,
+  '42501', null, 'T1 cannot self-assign onto Batch Y');
 -- Reset to superuser to bypass RLS for the seed insert, then T1 enrolls S3 into their batch
 set local role postgres;
 insert into public.students (id, institute_id, name, roll_no) values

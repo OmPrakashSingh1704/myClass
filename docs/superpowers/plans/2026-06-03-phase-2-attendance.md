@@ -151,7 +151,7 @@ git commit -m "feat(db): attendance schema (sessions + records)"
 `supabase/tests/0010_attendance_rls.test.sql`:
 ```sql
 begin;
-select plan(10);
+select plan(11);
 
 insert into public.institutes (id, name) values
   ('a0000000-0000-0000-0000-0000000000a1', 'Inst A'),
@@ -213,6 +213,12 @@ select throws_ok(
   $i$ insert into public.attendance_records (session_id, student_id, status)
       values ('00000000-0000-0000-0000-0000000000f9','00000000-0000-0000-0000-0000000000c9','present') $i$,
   '42501', null, 'T1 cannot write into Batch Y session');
+-- defense-in-depth: cannot record attendance for a student NOT enrolled in the session's batch
+-- (session f8 = batch X which T1 owns; student c9 is enrolled only in batch Y)
+select throws_ok(
+  $i$ insert into public.attendance_records (session_id, student_id, status)
+      values ('00000000-0000-0000-0000-0000000000f8','00000000-0000-0000-0000-0000000000c9','present') $i$,
+  '42501', null, 'T1 cannot record a non-enrolled student in their own session');
 
 -- Admin A sees both
 select pg_temp.act('a0000000-0000-0000-0000-00000000aa01','a0000000-0000-0000-0000-0000000000a1','admin');
@@ -250,6 +256,20 @@ $$;
 revoke all on function public.teacher_owns_session(uuid) from public;
 grant execute on function public.teacher_owns_session(uuid) to authenticated;
 
+-- Enrollment invariant for records (defense-in-depth: RLS must not be weaker than save_attendance).
+-- SECURITY DEFINER so it reads sessions/enrollments without policy recursion.
+create or replace function public.student_enrolled_in_session(p_session uuid, p_student uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.attendance_sessions s
+    join public.enrollments e on e.batch_id = s.batch_id
+    where s.id = p_session and e.student_id = p_student
+  )
+$$;
+revoke all on function public.student_enrolled_in_session(uuid, uuid) from public;
+grant execute on function public.student_enrolled_in_session(uuid, uuid) to authenticated;
+
 -- ATTENDANCE_SESSIONS
 alter table public.attendance_sessions enable row level security;
 create policy attendance_sessions_select on public.attendance_sessions for select
@@ -273,11 +293,13 @@ create policy attendance_records_select on public.attendance_records for select
          and (public.jwt_role() = 'admin' or public.teacher_owns_session(session_id)));
 create policy attendance_records_insert on public.attendance_records for insert
   with check (institute_id = public.jwt_institute_id()
-              and (public.jwt_role() = 'admin' or public.teacher_owns_session(session_id)));
+              and (public.jwt_role() = 'admin' or public.teacher_owns_session(session_id))
+              and public.student_enrolled_in_session(session_id, student_id));
 create policy attendance_records_update on public.attendance_records for update
   using (institute_id = public.jwt_institute_id()
          and (public.jwt_role() = 'admin' or public.teacher_owns_session(session_id)))
-  with check (institute_id = public.jwt_institute_id());
+  with check (institute_id = public.jwt_institute_id()
+              and public.student_enrolled_in_session(session_id, student_id));
 create policy attendance_records_delete on public.attendance_records for delete
   using (institute_id = public.jwt_institute_id()
          and (public.jwt_role() = 'admin' or public.teacher_owns_session(session_id)));

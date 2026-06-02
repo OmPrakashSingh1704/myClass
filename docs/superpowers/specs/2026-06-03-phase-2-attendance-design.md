@@ -71,8 +71,13 @@ recursion-safe helper scopes records by their session's batch:
   normally created via the RPC, but the policy permits direct in-institute owner writes.)
 
 **`attendance_records`**
-- SELECT/INSERT/UPDATE/DELETE: `institute_id = jwt_institute_id()` AND
+- SELECT/DELETE: `institute_id = jwt_institute_id()` AND
   (`jwt_role()='admin'` OR `teacher_owns_session(session_id)`).
+- INSERT/UPDATE: the same, **plus** the student must be enrolled in the session's batch
+  (`student_enrolled_in_session(session_id, student_id)`, a `SECURITY DEFINER` helper). This enforces
+  the enrollment invariant at the RLS layer — not only inside `save_attendance` — so a direct table
+  write cannot attach a non-enrolled (or cross-tenant) `student_id` to a session. (Defense-in-depth
+  raised in adversarial review; the RLS must not be weaker than the RPC's documented contract.)
 
 **Isolation test matrix (gate):** cross-tenant (institute A vs B, both tables) + teacher-vs-teacher
 (T1 owns batch X, T2 owns batch Y; T1 cannot read/modify Y's sessions or records) + admin sees all.

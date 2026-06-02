@@ -113,8 +113,13 @@ cannot move a row cross-institute; teacher self-assignment cannot assign another
   `search_path = public`. Guards: caller is an admin of the batch's institute, OR a teacher
   assigned to `p_batch_id`; the batch must belong to the caller's institute. For each element of
   `p_rows` (`{name, roll_no, parent_name, father_phone, mother_phone}`): validate (name required;
-  trim/normalize); if `roll_no` is present and matches an existing student in the institute, update
-  that student, else insert a new student; enroll the student into `p_batch_id` (idempotent on the
+  trim/normalize); if `roll_no` is present and matches an existing student in the institute:
+  **only update/enroll that student if the caller can already access it** (admin, or the student is
+  enrolled in a batch the caller owns) — otherwise the roll_no belongs to another teacher's student,
+  so skip the row with a reason (a teacher must not silently hijack/re-parent another teacher's
+  student). On update, optional contact fields use **`coalesce(new, existing)`** so a sparse sheet
+  (e.g. names + roll numbers only) does not wipe existing parent/phone data. New roll_nos insert a
+  new student. Enroll the (accessible) student into `p_batch_id` (idempotent on the
   `(student_id, batch_id)` unique). Returns `{created, updated, enrolled, skipped:[{row, reason}]}`.
   Granted to `authenticated`. The `SECURITY DEFINER` body does the per-row work after the single
   ownership check, so a teacher re-importing into their own batch is not blocked by per-student RLS.

@@ -508,7 +508,7 @@ git commit -m "feat(db): create_batch RPC (atomic create + teacher self-assign)"
 `supabase/tests/0008_import_students.test.sql`:
 ```sql
 begin;
-select plan(7);
+select plan(11);
 
 insert into public.institutes (id, name) values ('d0000000-0000-0000-0000-000000000001', 'Inst D');
 insert into auth.users (id, email) values
@@ -518,9 +518,16 @@ insert into public.profiles (id, institute_id, role) values
   ('d0000000-0000-0000-0000-0000000000a1', 'd0000000-0000-0000-0000-000000000001', 'teacher'),
   ('d0000000-0000-0000-0000-0000000000a2', 'd0000000-0000-0000-0000-000000000001', 'teacher');
 insert into public.batches (id, institute_id, name) values
-  ('00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-000000000001', 'D Batch');
+  ('00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-000000000001', 'D Batch'),
+  ('00000000-0000-0000-0000-0000000000d2', 'd0000000-0000-0000-0000-000000000001', 'D Batch 2');
 insert into public.batch_teachers (institute_id, batch_id, teacher_id) values
-  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-0000000000a1');
+  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000d1', 'd0000000-0000-0000-0000-0000000000a1'),
+  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000d2', 'd0000000-0000-0000-0000-0000000000a2');
+-- A student that belongs to teacher a2's batch only (T1 must not be able to hijack it)
+insert into public.students (id, institute_id, name, roll_no) values
+  ('00000000-0000-0000-0000-0000000000fe', 'd0000000-0000-0000-0000-000000000001', 'Secret Student', 'SECRET1');
+insert into public.enrollments (institute_id, student_id, batch_id) values
+  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000fe', '00000000-0000-0000-0000-0000000000d2');
 
 create or replace function pg_temp.act(uid text, inst text, role text) returns void
 language plpgsql as $$ begin
@@ -557,6 +564,26 @@ select is((select name from public.students where institute_id='d0000000-0000-00
   'Asha Updated', 'student row updated in place');
 select is((select count(*)::int from public.students where institute_id='d0000000-0000-0000-0000-000000000001' and roll_no='1'),
   1, 'no duplicate created on re-import');
+
+-- B: a sparse re-import (no father_phone) must NOT wipe the existing value
+select public.import_students('00000000-0000-0000-0000-0000000000d1',
+  $j$[{"name":"Asha","roll_no":"1"}]$j$::jsonb);
+select is((select father_phone from public.students
+  where institute_id='d0000000-0000-0000-0000-000000000001' and roll_no='1'),
+  '999', 'sparse re-import preserves existing father_phone (coalesce)');
+
+-- A: T1 (owns d1) cannot hijack teacher a2's student via a colliding roll_no
+select is(
+  jsonb_array_length(
+    public.import_students('00000000-0000-0000-0000-0000000000d1',
+      $j$[{"name":"Hijack","roll_no":"SECRET1"}]$j$::jsonb) -> 'skipped'),
+  1, 'colliding roll_no of another teacher''s student is skipped');
+select is((select name from public.students where roll_no='SECRET1'), 'Secret Student',
+  'the other teacher''s student was NOT renamed');
+select is((select count(*)::int from public.enrollments
+  where student_id='00000000-0000-0000-0000-0000000000fe'
+    and batch_id='00000000-0000-0000-0000-0000000000d1'), 0,
+  'the other teacher''s student was NOT pulled into T1''s batch');
 
 -- A teacher who does NOT own the batch is rejected
 select pg_temp.act('d0000000-0000-0000-0000-0000000000a2','d0000000-0000-0000-0000-000000000001','teacher');
@@ -638,8 +665,24 @@ begin
       returning id into sid;
       created := created + 1;
     else
+      -- roll_no matches an existing student. Only update/enroll if the caller already has access
+      -- (admin, or the student is enrolled in a batch the caller owns) — otherwise it belongs to
+      -- another teacher's student; skip rather than silently hijack/re-parent it.
+      if caller_role <> 'admin'
+         and not exists (
+           select 1 from public.enrollments e
+           join public.batch_teachers bt on bt.batch_id = e.batch_id
+           where e.student_id = existing_id and bt.teacher_id = caller
+         ) then
+        skipped := skipped || jsonb_build_object('row', idx, 'reason', 'roll_no belongs to another teacher''s student');
+        continue;
+      end if;
+      -- coalesce: a sparse row must not wipe existing contact fields.
       update public.students
-        set name = v_name, parent_name = v_parent, father_phone = v_father, mother_phone = v_mother
+        set name = v_name,
+            parent_name = coalesce(v_parent, parent_name),
+            father_phone = coalesce(v_father, father_phone),
+            mother_phone = coalesce(v_mother, mother_phone)
         where id = existing_id;
       sid := existing_id;
       updated := updated + 1;

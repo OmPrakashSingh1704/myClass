@@ -13,6 +13,7 @@ export default async function DashboardPage() {
     <section>
       <h1>Welcome{profile.full_name ? `, ${profile.full_name}` : ''}</h1>
       <p>{ROLE_GREETING[profile.role]}</p>
+      <p><a href="/dashboard/batches">→ Manage batches &amp; students</a></p>
     </section>
   )
 }

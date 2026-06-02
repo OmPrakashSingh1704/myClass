@@ -254,7 +254,7 @@ exception when invalid_text_representation then
 end;
 $$;
 
--- Named jwt_role() (NOT jwt_role) to avoid confusion with the Postgres
+-- Named jwt_role() (NOT current_role_name) to avoid confusion with the Postgres
 -- built-in current_role, and to match the jwt_ prefix of its sibling.
 create or replace function public.jwt_role()
 returns text language sql stable
@@ -285,7 +285,7 @@ create trigger profiles_set_updated_at
 - [ ] **Step 4: Apply migrations and run the test**
 
 Run: `npm run db:reset && npm run test:db`
-Expected: PASS — 8/8.
+Expected: PASS — 13/13.
 
 - [ ] **Step 5: Commit**
 
@@ -418,7 +418,7 @@ create policy profiles_delete_admin
 - [ ] **Step 4: Run the test to confirm it passes**
 
 Run: `npm run db:reset && npm run test:db`
-Expected: PASS — 5/5 (plus Task 3's 8/8).
+Expected: PASS — 5/5 (plus Task 3's 13/13).
 
 - [ ] **Step 5: Commit**
 
@@ -426,6 +426,82 @@ Expected: PASS — 5/5 (plus Task 3's 8/8).
 git add supabase/migrations/0002_rls_policies.sql supabase/tests/0002_rls_isolation.test.sql
 git commit -m "feat(db): RLS policies with cross-tenant + role isolation tests"
 ```
+
+- [ ] **Step 6: Privilege-escalation guard (found in adversarial review)**
+
+The `profiles_update_self_or_admin` policy lets a user update their own row but its `WITH CHECK` only pins `institute_id` — so a non-admin could `UPDATE profiles SET role='admin'` on themselves. A column-level `REVOKE` won't work (all logged-in users share the `authenticated` DB role, so it would block real admins too). Fix with a `BEFORE UPDATE` trigger that gates the privileged columns on the JWT role.
+
+`supabase/migrations/0003_profiles_privilege_guard.sql`:
+```sql
+-- Prevent non-admins from changing privileged columns on profiles (role/institute_id/id)
+-- even though the row-update policy lets them edit their own row (name/phone).
+create or replace function public.profiles_guard_privileged_columns()
+returns trigger language plpgsql
+set search_path = '' as $$
+begin
+  if public.jwt_role() is distinct from 'admin' then
+    if new.role is distinct from old.role
+       or new.institute_id is distinct from old.institute_id
+       or new.id is distinct from old.id then
+      raise exception 'only admins may change role, institute_id, or id'
+        using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger profiles_guard_privileged_columns
+  before update on public.profiles
+  for each row execute function public.profiles_guard_privileged_columns();
+```
+
+Append these regression assertions to `supabase/tests/0002_rls_isolation.test.sql` (and bump `plan(5)` → `plan(9)`). Seed a teacher in Alpha at the top with the other seeds:
+```sql
+-- (add to the auth.users + profiles seed block at the top of the file)
+-- auth.users: ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'teacher-a@test.dev')
+-- profiles:   ('cccccccc-...-cccc', '111...111', 'teacher', 'Teacher A')
+```
+```sql
+-- Act as Teacher A (Alpha, non-admin)
+select set_config('request.jwt.claims', json_build_object(
+  'sub', 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+  'institute_id', '11111111-1111-1111-1111-111111111111',
+  'user_role', 'teacher')::text, true);
+
+select lives_ok(
+  $u$ update public.profiles set full_name = 'Teacher A Edited'
+      where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc' $u$,
+  'teacher can edit own non-privileged columns');
+
+select throws_ok(
+  $u$ update public.profiles set role = 'admin'
+      where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc' $u$,
+  '42501', null, 'teacher cannot self-promote to admin');
+
+select throws_ok(
+  $u$ update public.profiles set institute_id = '22222222-2222-2222-2222-222222222222'
+      where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc' $u$,
+  '42501', null, 'teacher cannot move self to another institute');
+
+-- Act as Admin A: promoting a teacher in their own tenant IS allowed
+select set_config('request.jwt.claims', json_build_object(
+  'sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  'institute_id', '11111111-1111-1111-1111-111111111111',
+  'user_role', 'admin')::text, true);
+select lives_ok(
+  $u$ update public.profiles set role = 'admin'
+      where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc' $u$,
+  'admin can promote a teacher in their tenant');
+```
+
+Commit:
+```bash
+git add supabase/migrations/0003_profiles_privilege_guard.sql supabase/tests/0002_rls_isolation.test.sql
+git commit -m "fix(db): block non-admin privilege escalation on profiles (role/institute_id/id)"
+```
+
+> Note: the access-token hook (Task 6) must source `user_role`/`institute_id` strictly from the `profiles` row, never from client input — RLS trusts the JWT claim, so the hook is the other half of this defense.
 
 ---
 
@@ -538,9 +614,11 @@ git commit -m "feat(db): create_institute onboarding RPC with guards + tests"
 So that `institute_id` and `user_role` appear in `auth.jwt()` (and thus drive RLS), add a Postgres access-token hook and register it in `config.toml`.
 
 **Files:**
-- Create: `supabase/migrations/0003_access_token_hook.sql`
+- Create: `supabase/migrations/0005_access_token_hook.sql`
 - Modify: `supabase/config.toml`
 - Test: `supabase/tests/0004_claims_hook.test.sql`
+
+> Security requirement (from Task 4 review): the hook MUST read `institute_id` and `role` from the `profiles` table by `user_id`, and never echo any client-supplied claim. This is the trusted source that makes the RLS `jwt_role()`/`jwt_institute_id()` checks safe.
 
 - [ ] **Step 1: Write the failing hook test**
 
@@ -584,7 +662,7 @@ Expected: FAIL — `custom_access_token_hook` does not exist.
 
 - [ ] **Step 3: Write the hook function**
 
-`supabase/migrations/0003_access_token_hook.sql`:
+`supabase/migrations/0005_access_token_hook.sql`:
 ```sql
 create or replace function public.custom_access_token_hook(event jsonb)
 returns jsonb
@@ -629,7 +707,7 @@ Expected: PASS — 2/2 (all suites green).
 - [ ] **Step 6: Commit**
 
 ```bash
-git add supabase/migrations/0003_access_token_hook.sql supabase/config.toml supabase/tests/0004_claims_hook.test.sql
+git add supabase/migrations/0005_access_token_hook.sql supabase/config.toml supabase/tests/0004_claims_hook.test.sql
 git commit -m "feat(db): JWT claims via custom access token hook + test"
 ```
 

@@ -173,7 +173,7 @@ git commit -m "chore: initialize local Supabase stack"
 `supabase/tests/0001_schema.test.sql`:
 ```sql
 begin;
-select plan(8);
+select plan(13);
 
 select has_table('public', 'institutes', 'institutes table exists');
 select has_table('public', 'profiles', 'profiles table exists');
@@ -184,9 +184,22 @@ select has_column('public', 'profiles', 'role', 'profiles.role exists');
 select col_is_fk('public', 'profiles', 'institute_id', 'profiles.institute_id is a FK');
 select col_is_fk('public', 'profiles', 'id', 'profiles.id references auth.users');
 
--- role must be constrained to the four allowed values
+-- profiles.institute_id FK must cascade so tenant deletion cleans up profiles
+select is(
+  (select confdeltype::text from pg_constraint where conname = 'profiles_institute_id_fkey'),
+  'c', 'profiles.institute_id is ON DELETE CASCADE');
+
+-- claim helpers exist with the right return types
 select has_function('public', 'jwt_institute_id', 'helper jwt_institute_id() exists');
-select has_function('public', 'current_role_name', 'helper current_role_name() exists');
+select function_returns('public', 'jwt_institute_id', 'uuid', 'jwt_institute_id() returns uuid');
+select has_function('public', 'jwt_role', 'helper jwt_role() exists');
+select function_returns('public', 'jwt_role', 'text', 'jwt_role() returns text');
+
+-- updated_at maintenance triggers are wired
+select has_trigger('public', 'institutes', 'institutes_set_updated_at',
+  'institutes has updated_at trigger');
+select has_trigger('public', 'profiles', 'profiles_set_updated_at',
+  'profiles has updated_at trigger');
 
 select * from finish();
 rollback;
@@ -227,16 +240,46 @@ create table public.profiles (
 
 create index profiles_institute_id_idx on public.profiles (institute_id);
 
--- Claim helpers used by RLS policies and the app
+-- Claim helpers used by RLS policies and the app.
+-- search_path is pinned to '' (schema-injection hardening for functions used in RLS);
+-- auth.jwt() is fully schema-qualified so it still resolves. jwt_institute_id() is
+-- plpgsql so a malformed (non-uuid) claim returns NULL instead of erroring inside a policy.
 create or replace function public.jwt_institute_id()
-returns uuid language sql stable as $$
-  select nullif(auth.jwt() ->> 'institute_id', '')::uuid
+returns uuid language plpgsql stable
+set search_path = '' as $$
+begin
+  return nullif(auth.jwt() ->> 'institute_id', '')::uuid;
+exception when invalid_text_representation then
+  return null;
+end;
 $$;
 
-create or replace function public.current_role_name()
-returns text language sql stable as $$
+-- Named jwt_role() (NOT jwt_role) to avoid confusion with the Postgres
+-- built-in current_role, and to match the jwt_ prefix of its sibling.
+create or replace function public.jwt_role()
+returns text language sql stable
+set search_path = '' as $$
   select auth.jwt() ->> 'user_role'
 $$;
+
+-- Shared updated_at maintenance: timestamps default to now() on insert but must be
+-- refreshed on update. Reused by every table with an updated_at column.
+create or replace function public.set_updated_at()
+returns trigger language plpgsql
+set search_path = '' as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger institutes_set_updated_at
+  before update on public.institutes
+  for each row execute function public.set_updated_at();
+
+create trigger profiles_set_updated_at
+  before update on public.profiles
+  for each row execute function public.set_updated_at();
 ```
 
 - [ ] **Step 4: Apply migrations and run the test**
@@ -346,8 +389,8 @@ create policy institutes_select_own
 -- Only admins may update their own institute.
 create policy institutes_update_admin
   on public.institutes for update
-  using (id = public.jwt_institute_id() and public.current_role_name() = 'admin')
-  with check (id = public.jwt_institute_id() and public.current_role_name() = 'admin');
+  using (id = public.jwt_institute_id() and public.jwt_role() = 'admin')
+  with check (id = public.jwt_institute_id() and public.jwt_role() = 'admin');
 
 -- PROFILES: read profiles within your institute.
 create policy profiles_select_same_tenant
@@ -358,18 +401,18 @@ create policy profiles_select_same_tenant
 create policy profiles_insert_admin
   on public.profiles for insert
   with check (institute_id = public.jwt_institute_id()
-              and public.current_role_name() = 'admin');
+              and public.jwt_role() = 'admin');
 
 create policy profiles_update_self_or_admin
   on public.profiles for update
   using (institute_id = public.jwt_institute_id()
-         and (id = auth.uid() or public.current_role_name() = 'admin'))
+         and (id = auth.uid() or public.jwt_role() = 'admin'))
   with check (institute_id = public.jwt_institute_id());
 
 create policy profiles_delete_admin
   on public.profiles for delete
   using (institute_id = public.jwt_institute_id()
-         and public.current_role_name() = 'admin');
+         and public.jwt_role() = 'admin');
 ```
 
 - [ ] **Step 4: Run the test to confirm it passes**
@@ -1278,5 +1321,8 @@ git commit -m "ci: run db/RLS tests, unit tests, and build"
 
 ## Notes for Later Phases
 
-- Every later-phase table repeats the Task 4 pattern: add `institute_id`, `enable row level security`, write select/insert/update/delete policies keyed on `jwt_institute_id()` + `current_role_name()`, and add a pgTAP isolation test before writing app code.
+- Every later-phase table repeats the Task 4 pattern: add `institute_id`, `enable row level security`, write select/insert/update/delete policies keyed on `jwt_institute_id()` + `jwt_role()`, and add a pgTAP isolation test before writing app code.
 - Parent/student profiles will be created by admins/teachers (the `profiles_insert_admin` policy already allows this) and linked to `students.profile_id` in Phase 1/5.
+- **Deferred from Phase 0 (raised in review, intentionally not done yet):**
+  - `institutes` slug/subdomain + uniqueness — depends on an unmade routing decision (subdomain vs path-based tenant URLs). Decide during Phase 1, add a migration then. A bare `unique(name)` is wrong (distinct institutes may share a name).
+  - `institutes.plan` validation (enum or check constraint) — defer until plan tiers are actually defined (pricing phase), to avoid baking in guessed tier names.

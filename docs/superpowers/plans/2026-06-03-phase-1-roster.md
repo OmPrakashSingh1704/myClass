@@ -49,7 +49,7 @@ tests/e2e/roster.spec.ts        teacher: create batch -> import -> roster -> re-
 `supabase/tests/0005_roster_schema.test.sql`:
 ```sql
 begin;
-select plan(16);
+select plan(15);
 
 select has_table('public', 'batches', 'batches table exists');
 select has_table('public', 'batch_teachers', 'batch_teachers table exists');

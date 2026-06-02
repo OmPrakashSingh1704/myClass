@@ -1,0 +1,18 @@
+import { requireProfile } from '@/lib/auth'
+
+const ROLE_GREETING: Record<string, string> = {
+  admin: 'Manage your institute, teachers, students, fees, and notices.',
+  teacher: 'Take attendance and manage your batches.',
+  parent: "View your child's attendance, fees, and notices.",
+  student: 'View your attendance and notices.',
+}
+
+export default async function DashboardPage() {
+  const profile = await requireProfile()
+  return (
+    <section>
+      <h1>Welcome{profile.full_name ? `, ${profile.full_name}` : ''}</h1>
+      <p>{ROLE_GREETING[profile.role]}</p>
+    </section>
+  )
+}

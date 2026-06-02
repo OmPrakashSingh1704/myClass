@@ -1204,6 +1204,12 @@ git commit -m "feat: role-aware dashboard shell"
 
 ## Task 13: PWA shell (manifest + service worker)
 
+> **As built:** on Next.js 16 (Turbopack-default build), the `@ducanh2912/next-pwa` plugin
+> route was abandoned in favor of a hand-written static `public/sw.js` (cache-first GET) plus a
+> `app/sw-register.tsx` client component that registers it in production, and `manifest` wired
+> via `app/layout.tsx` metadata. `next-pwa` was uninstalled. The Step 3 instructions below
+> (next-pwa) are superseded; the manifest/icons/metadata steps still apply.
+
 **Files:**
 - Create: `public/manifest.webmanifest`, `public/icons/icon-192.png`, `public/icons/icon-512.png`
 - Modify: `next.config.mjs`, `app/layout.tsx`

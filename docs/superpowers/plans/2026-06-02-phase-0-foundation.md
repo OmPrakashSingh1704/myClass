@@ -593,6 +593,13 @@ end $$;
 
 revoke all on function public.create_institute(text, text) from public;
 grant execute on function public.create_institute(text, text) to authenticated;
+
+-- A user must be able to read their own profile row even before their JWT
+-- carries an institute_id claim (e.g. immediately after onboarding, pre-refresh).
+-- Only ever exposes the caller's own row, so cross-tenant isolation is unaffected.
+create policy profiles_select_own
+  on public.profiles for select
+  using (id = auth.uid());
 ```
 
 - [ ] **Step 4: Run to confirm it passes**

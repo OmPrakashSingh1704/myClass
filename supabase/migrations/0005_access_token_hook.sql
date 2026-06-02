@@ -22,3 +22,13 @@ end $$;
 -- The auth admin role must be able to run the hook.
 grant execute on function public.custom_access_token_hook(jsonb) to supabase_auth_admin;
 revoke execute on function public.custom_access_token_hook(jsonb) from authenticated, anon, public;
+
+-- GoTrue calls the hook AS supabase_auth_admin. The function is not SECURITY DEFINER,
+-- so it reads public.profiles under that role + RLS. Without these, the read returns
+-- zero rows and claims are never injected (login silently yields no institute_id/role).
+grant usage on schema public to supabase_auth_admin;
+grant select on public.profiles to supabase_auth_admin;
+create policy profiles_select_auth_admin
+  on public.profiles for select
+  to supabase_auth_admin
+  using (true);

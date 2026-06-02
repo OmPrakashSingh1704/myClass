@@ -1,5 +1,5 @@
 begin;
-select plan(2);
+select plan(3);
 
 insert into public.institutes (id, name) values
   ('33333333-3333-3333-3333-333333333333', 'Delta Coaching');
@@ -24,6 +24,14 @@ select is(
   ) -> 'claims' ->> 'user_role',
   'teacher',
   'hook injects user_role');
+
+-- Critical: GoTrue runs the hook AS supabase_auth_admin under RLS.  Without an
+-- explicit GRANT + permissive policy the hook reads zero rows and injects no claims.
+-- Verify the grant is in place so the role can SELECT profiles.
+select is(
+  has_table_privilege('supabase_auth_admin', 'public.profiles', 'SELECT'),
+  true,
+  'supabase_auth_admin can SELECT profiles (required for token hook under RLS)');
 
 select * from finish();
 rollback;

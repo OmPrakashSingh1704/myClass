@@ -1083,17 +1083,27 @@ npx --yes @squoosh/cli --version >$null 2>&1
 ```
 If no icon tooling is available, create two solid PNGs (192×192 and 512×512) at `public/icons/`. Any valid PNG of the correct dimensions is acceptable for Phase 0; final branding comes later.
 
-- [ ] **Step 3: Wire `next-pwa` in `next.config.mjs`**
+- [ ] **Step 3a: Swap to the App-Router-compatible PWA package**
+
+The scaffold installed `next-pwa@5`, which is Webpack/Pages-Router-era and does **not** work with the scaffolded Next.js 16 (App Router + Turbopack-default dev). Replace it with the maintained drop-in:
+
+Run:
+```bash
+npm uninstall next-pwa
+npm install @ducanh2912/next-pwa
+```
+Expected: `@ducanh2912/next-pwa` in dependencies, `next-pwa` removed.
+
+- [ ] **Step 3b: Wire the PWA plugin in `next.config.mjs`**
 
 `next.config.mjs`:
 ```js
-import withPWAInit from 'next-pwa'
+import withPWAInit from '@ducanh2912/next-pwa'
 
 const withPWA = withPWAInit({
   dest: 'public',
   disable: process.env.NODE_ENV === 'development',
   register: true,
-  skipWaiting: true,
 })
 
 /** @type {import('next').NextConfig} */
@@ -1101,6 +1111,8 @@ const nextConfig = {}
 
 export default withPWA(nextConfig)
 ```
+
+Note: if a production `npm run build` still does not emit `public/sw.js` due to Turbopack, build the PWA check with the Webpack builder (`next build` without `--turbopack`) — `@ducanh2912/next-pwa` injects via the `webpack()` hook. Confirm `public/sw.js` is generated in the production build.
 
 - [ ] **Step 4: Link the manifest in the root layout**
 

@@ -39,10 +39,16 @@ test('admin takes attendance, it persists, consolidated reflects it', async ({ p
   await page.getByRole('button', { name: 'Add student' }).click()
   await expect(page.getByText('Asha')).toBeVisible({ timeout: 10000 })
 
-  // Take attendance: mark Asha present, save
+  // Take attendance: mark Asha present, save.
   await page.getByRole('link', { name: 'Take attendance →' }).click()
   await expect(page).toHaveURL(/\/attendance/, { timeout: 10000 })
-  await page.getByRole('button', { name: 'P', exact: true }).first().click()
+  // Click 'P' and confirm it becomes selected (bold). Retry to absorb the React hydration
+  // window — a click landing before the client handler attaches would be a no-op.
+  const pBtn = page.getByRole('button', { name: 'P', exact: true }).first()
+  await expect(async () => {
+    await pBtn.click()
+    await expect(pBtn).toHaveCSS('font-weight', '700', { timeout: 1000 })
+  }).toPass({ timeout: 15000 })
   await page.getByRole('button', { name: 'Save attendance' }).click()
   await expect(page.getByText(/Saved 1/)).toBeVisible({ timeout: 10000 })
 

@@ -725,7 +725,9 @@ export default async function AttendancePage(
   return (
     <section>
       <h1>Attendance — {batch.name}</h1>
-      <AttendanceMarker batchId={batchId} date={date} students={students} initial={initial} />
+      {/* key={date} remounts the marker when the date changes so its useState(initial)
+          picks up the re-fetched statuses (otherwise in-app date switching shows stale marks). */}
+      <AttendanceMarker key={date} batchId={batchId} date={date} students={students} initial={initial} />
     </section>
   )
 }
@@ -1037,3 +1039,6 @@ git commit -m "test(e2e): take attendance + consolidated reflects it"
 - `teacher_owns_batch` (Phase 1) + new `teacher_owns_session` are the reusable, recursion-safe ownership predicates; both `SECURITY DEFINER`.
 - `save_attendance` mirrors `import_students`' "single ownership check then per-row reconcile" pattern.
 - Carryover follow-ups still open: wire `test:e2e` into CI, `next lint` script, SW cache strategy, `middleware.ts → proxy.ts`, `xlsx` npm advisory.
+- **`note` overwrite on re-save:** `save_attendance` does `set note = excluded.note`; the marker UI omits `note`, so any note set via a future UI/direct API is wiped on a subsequent UI save. Pass through `note` (or coalesce) when note editing is added.
+- **Stale-state pattern:** the `key={date}` fix on the marker is the reference for any later form that re-fetches `initial` on a route/param change (Fees/Portal) — init-from-prop without a `key`/effect silently keeps stale state.
+- **E2E hydration race:** clicking an interactive control immediately after navigation can land before React hydration attaches the handler (a silent no-op). The attendance e2e uses a click-and-verify-with-retry (`expect(async () => { click; expect(selected) }).toPass()`) — reuse this pattern for later e2e flows that click freshly-rendered client controls.

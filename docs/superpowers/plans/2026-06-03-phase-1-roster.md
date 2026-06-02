@@ -1249,3 +1249,4 @@ git commit -m "test(e2e): roster create-batch + import + idempotent re-import"
 - `teacher_owns_batch(uuid)` / `teacher_can_access_student(uuid)` are reusable ownership predicates for later phases (attendance, fees) — they're `SECURITY DEFINER` to avoid policy recursion.
 - The same migration numbering continues at `0010+` for Phase 2.
 - Carryover follow-ups from Phase 0 still open: wire `test:e2e` into CI, `next lint` script, SW cache strategy, `middleware.ts → proxy.ts`.
+- **`xlsx` (SheetJS) npm advisories:** the npm `xlsx` package has known CVEs (prototype pollution / ReDoS). The maintained, patched build is distributed from SheetJS's own CDN (`https://cdn.sheetjs.com/...`), not npm. Follow-up: either switch to the CDN tarball/pin a safe version, or sandbox parsing. Low risk here (parsing trusted teacher uploads, client-side), but track before production.

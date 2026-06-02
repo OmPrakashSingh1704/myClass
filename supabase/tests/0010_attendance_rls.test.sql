@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(11);
 
 insert into public.institutes (id, name) values
   ('a0000000-0000-0000-0000-0000000000a1', 'Inst A'),
@@ -71,6 +71,13 @@ select throws_ok(
   $i$ insert into public.attendance_records (session_id, student_id, status)
       values ('00000000-0000-0000-0000-0000000000f9','00000000-0000-0000-0000-0000000000c9','present') $i$,
   '42501', null, 'T1 cannot write into Batch Y session');
+
+-- defense-in-depth: cannot record attendance for a student NOT enrolled in the session's batch
+-- (session f8 = batch X which T1 owns; student c9 is enrolled only in batch Y)
+select throws_ok(
+  $i$ insert into public.attendance_records (session_id, student_id, status)
+      values ('00000000-0000-0000-0000-0000000000f8','00000000-0000-0000-0000-0000000000c9','present') $i$,
+  '42501', null, 'T1 cannot record a non-enrolled student in their own session');
 
 select pg_temp.act('a0000000-0000-0000-0000-00000000aa01','a0000000-0000-0000-0000-0000000000a1','admin');
 select is((select count(*)::int from public.attendance_sessions), 2, 'Admin A sees all sessions');

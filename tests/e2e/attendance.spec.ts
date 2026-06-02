@@ -46,9 +46,10 @@ test('admin takes attendance, it persists, consolidated reflects it', async ({ p
   await page.getByRole('button', { name: 'Save attendance' }).click()
   await expect(page.getByText(/Saved 1/)).toBeVisible({ timeout: 10000 })
 
-  // Reload: the save persisted (page still renders the marker)
+  // Reload: the save persisted AND the marker shows Asha still marked present (P selected/bold).
   await page.reload()
   await expect(page.getByRole('button', { name: 'Save attendance' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'P', exact: true }).first()).toHaveCSS('font-weight', '700')
 
   // Consolidated reflects 100% present
   await page.goto('/dashboard/batches')

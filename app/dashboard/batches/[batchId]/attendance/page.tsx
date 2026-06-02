@@ -34,7 +34,9 @@ export default async function AttendancePage(
   return (
     <section>
       <h1>Attendance — {batch.name}</h1>
-      <AttendanceMarker batchId={batchId} date={date} students={students} initial={initial} />
+      {/* key={date} remounts the marker when the date changes so its useState(initial)
+          picks up the re-fetched statuses (otherwise in-app date switching shows stale marks). */}
+      <AttendanceMarker key={date} batchId={batchId} date={date} students={students} initial={initial} />
     </section>
   )
 }

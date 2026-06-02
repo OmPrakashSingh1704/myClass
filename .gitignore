@@ -46,3 +46,7 @@ supabase/.temp
 
 # workbox (if ever generated)
 public/workbox-*.js
+
+# playwright artifacts
+test-results/
+playwright-report/

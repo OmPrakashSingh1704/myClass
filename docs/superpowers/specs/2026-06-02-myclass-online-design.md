@@ -150,5 +150,9 @@ plan (and may get its own focused spec if it grows).
 - Online payment gateway (Razorpay/Stripe) for fees.
 - WhatsApp/SMS notification channels.
 - Offline write + sync.
-- Exams/marks, report cards, timetable, homework, in-app messaging.
+- **Exams & Marksheets** (its own future phase, shares Phase 5's PDF tech): create a reusable
+  **marksheet template** (subjects/components with max marks), enter each student's marks against it
+  per batch/exam, and generate a per-student marksheet/report card (total, %, grade). Reuses the
+  `teacher_owns_batch` ownership model. — requested 2026-06-03.
+- Report cards, timetable, homework, in-app messaging.
 - Super-admin / platform-owner console for managing tenants and billing.

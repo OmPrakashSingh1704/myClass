@@ -1326,24 +1326,51 @@ export default defineConfig({
 })
 ```
 
-- [ ] **Step 2: Write the e2e test (uses Supabase Inbucket to read the OTP)**
+- [ ] **Step 1b: Enable email OTP codes (required — default templates omit the code)**
+
+`signInWithOtp({ email })` sends the **magic-link** template, whose Supabase default contains only a link, not the 6-digit code our login page asks for. Add a template that includes `{{ .Token }}`:
+
+`supabase/templates/magic_link.html`:
+```html
+<h2>Your MyClass Online sign-in code</h2>
+<p>Enter this code to sign in:</p>
+<p style="font-size:24px;font-weight:bold;letter-spacing:3px">{{ .Token }}</p>
+```
+Register it in `supabase/config.toml` (under `[auth.email]`):
+```toml
+[auth.email.template.magic_link]
+subject = "Your MyClass Online sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+```
+Apply with `npm run db:reset` (restarts the stack and reloads config). VERIFY empirically: trigger one OTP and confirm the Mailpit message (http://127.0.0.1:54324) actually contains a 6-digit code. If a brand-new user's email uses a different template (e.g. `confirmation`), customize THAT template with `{{ .Token }}` instead — inspect the received mail to decide.
+
+- [ ] **Step 2: Write the e2e test (reads the OTP from Mailpit; verifies hook claims from the auth cookie)**
 
 `tests/e2e/onboarding.spec.ts`:
 ```ts
 import { test, expect } from '@playwright/test'
 
-// Reads the latest OTP email from the local Inbucket mailbox (port 54324).
+const MAILPIT = 'http://127.0.0.1:54324'
+
+// Poll Mailpit for the newest message to `email` and extract the 6-digit OTP.
 async function latestOtp(email: string): Promise<string> {
-  const mailbox = email.split('@')[0]
-  const list = await fetch(`http://127.0.0.1:54324/api/v1/mailbox/${mailbox}`).then(r => r.json())
-  const id = list[list.length - 1].id
-  const msg = await fetch(`http://127.0.0.1:54324/api/v1/mailbox/${mailbox}/${id}`).then(r => r.json())
-  const match = (msg.body?.text ?? '').match(/\b(\d{6})\b/)
-  if (!match) throw new Error('OTP not found in email')
-  return match[1]
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const list = await fetch(`${MAILPIT}/api/v1/messages?limit=50`).then((r) => r.json())
+    const msg = (list.messages ?? []).find((m: any) =>
+      (m.To ?? []).some((t: any) => t.Address?.toLowerCase() === email.toLowerCase()),
+    )
+    if (msg) {
+      const full = await fetch(`${MAILPIT}/api/v1/message/${msg.ID}`).then((r) => r.json())
+      const body = `${full.Text ?? ''} ${full.HTML ?? ''}`
+      const m = body.match(/\b(\d{6})\b/)
+      if (m) return m[1]
+    }
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  throw new Error(`OTP email for ${email} not found in Mailpit`)
 }
 
-test('new user signs up, creates institute, lands on dashboard', async ({ page }) => {
+test('new user signs up, creates institute, lands on dashboard', async ({ page, context }) => {
   const email = `e2e_${Date.now()}@test.dev`
 
   await page.goto('/login')
@@ -1362,25 +1389,28 @@ test('new user signs up, creates institute, lands on dashboard', async ({ page }
   await expect(page).toHaveURL(/\/dashboard/)
   await expect(page.getByText(/Manage your institute/)).toBeVisible()
 
-  // Verify the access-token hook actually minted claims (the part nothing else proves):
-  // read the Supabase auth token from localStorage, decode the JWT payload, and assert
-  // institute_id + user_role are present. Without the hook these would be absent.
-  const claims = await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.includes('-auth-token'))
-    if (!key) throw new Error('no supabase auth token in localStorage')
-    const raw = JSON.parse(localStorage.getItem(key)!)
-    const accessToken = raw.access_token ?? raw?.currentSession?.access_token
-    const payload = JSON.parse(atob(accessToken.split('.')[1]))
-    return { institute_id: payload.institute_id, user_role: payload.user_role }
-  })
-  expect(claims.institute_id, 'JWT must carry institute_id claim from the hook').toBeTruthy()
-  expect(claims.user_role).toBe('admin')
+  // True end-to-end check of the Task 6 access-token hook: @supabase/ssr stores the
+  // session in cookies (sb-*-auth-token, possibly chunked + "base64-" prefixed).
+  // Reconstruct it, decode the JWT, and assert the hook injected the claims.
+  const cookies = await context.cookies()
+  const parts = cookies
+    .filter((c) => /-auth-token(\.\d+)?$/.test(c.name))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  expect(parts.length, 'auth-token cookie must exist').toBeGreaterThan(0)
+  let raw = decodeURIComponent(parts.map((c) => c.value).join(''))
+  if (raw.startsWith('base64-')) raw = Buffer.from(raw.slice('base64-'.length), 'base64').toString('utf8')
+  const session = JSON.parse(raw)
+  const payload = JSON.parse(Buffer.from(session.access_token.split('.')[1], 'base64').toString('utf8'))
+  expect(payload.institute_id, 'JWT must carry institute_id claim from the hook').toBeTruthy()
+  expect(payload.user_role).toBe('admin')
 })
 ```
 
-> This claim assertion is the true end-to-end check for the Task 6 access-token hook — it
-> fails if GoTrue cannot read `profiles` as `supabase_auth_admin` (grant/policy missing) or
-> the hook isn't registered in `config.toml`.
+> The claim assertion is the only true end-to-end check for the Task 6 hook — it fails if
+> GoTrue cannot read `profiles` as `supabase_auth_admin` (grant/policy missing) or the hook
+> isn't registered in `config.toml`. The cookie name/format is environment-dependent; if the
+> decode fails, inspect `await context.cookies()` and adjust parsing (the assertion intent
+> stays: institute_id present, user_role === 'admin').
 
 - [ ] **Step 3: Run the e2e test (local stack + app must be up)**
 
@@ -1390,8 +1420,9 @@ Expected: PASS — 1/1.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add playwright.config.ts tests/e2e/onboarding.spec.ts
-git commit -m "test(e2e): onboarding happy path"
+git add playwright.config.ts tests/e2e/onboarding.spec.ts \
+  supabase/templates/magic_link.html supabase/config.toml
+git commit -m "test(e2e): onboarding happy path + email OTP template"
 ```
 
 ---

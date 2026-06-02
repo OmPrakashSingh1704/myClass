@@ -59,8 +59,24 @@ begin
       returning id into sid;
       created := created + 1;
     else
+      -- roll_no matches an existing student. Only update/enroll if the caller already has access
+      -- (admin, or the student is enrolled in a batch the caller owns) — otherwise it belongs to
+      -- another teacher's student; skip rather than silently hijack/re-parent it.
+      if caller_role <> 'admin'
+         and not exists (
+           select 1 from public.enrollments e
+           join public.batch_teachers bt on bt.batch_id = e.batch_id
+           where e.student_id = existing_id and bt.teacher_id = caller
+         ) then
+        skipped := skipped || jsonb_build_object('row', idx, 'reason', 'roll_no belongs to another teacher''s student');
+        continue;
+      end if;
+      -- coalesce: a sparse row must not wipe existing contact fields.
       update public.students
-        set name = v_name, parent_name = v_parent, father_phone = v_father, mother_phone = v_mother
+        set name = v_name,
+            parent_name = coalesce(v_parent, parent_name),
+            father_phone = coalesce(v_father, father_phone),
+            mother_phone = coalesce(v_mother, mother_phone)
         where id = existing_id;
       sid := existing_id;
       updated := updated + 1;

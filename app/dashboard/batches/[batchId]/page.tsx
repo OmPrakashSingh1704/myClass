@@ -24,6 +24,10 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ ba
     <section>
       <h1>{batch.name}</h1>
       <p style={{ color: '#666' }}>{batch.subject}{batch.schedule ? ` · ${batch.schedule}` : ''}</p>
+      <p style={{ display: 'flex', gap: 12 }}>
+        <a href={`/dashboard/batches/${batch.id}/attendance`}>Take attendance →</a>
+        <a href={`/dashboard/batches/${batch.id}/consolidated`}>Consolidated →</a>
+      </p>
       <Roster batchId={batch.id} batchName={batch.name} initialStudents={students} />
     </section>
   )

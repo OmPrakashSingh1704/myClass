@@ -24,13 +24,43 @@ create table public.profiles (
 
 create index profiles_institute_id_idx on public.profiles (institute_id);
 
--- Claim helpers used by RLS policies and the app
+-- Claim helpers used by RLS policies and the app.
+-- search_path is pinned to '' (schema-injection hardening for functions used in RLS);
+-- auth.jwt() is fully schema-qualified so it still resolves. jwt_institute_id() is
+-- plpgsql so a malformed (non-uuid) claim returns NULL instead of erroring inside a policy.
 create or replace function public.jwt_institute_id()
-returns uuid language sql stable as $$
-  select nullif(auth.jwt() ->> 'institute_id', '')::uuid
+returns uuid language plpgsql stable
+set search_path = '' as $$
+begin
+  return nullif(auth.jwt() ->> 'institute_id', '')::uuid;
+exception when invalid_text_representation then
+  return null;
+end;
 $$;
 
-create or replace function public.current_role_name()
-returns text language sql stable as $$
+-- Named jwt_role() (NOT current_role_name) to avoid confusion with the Postgres
+-- built-in current_role, and to match the jwt_ prefix of its sibling.
+create or replace function public.jwt_role()
+returns text language sql stable
+set search_path = '' as $$
   select auth.jwt() ->> 'user_role'
 $$;
+
+-- Shared updated_at maintenance: timestamps default to now() on insert but must be
+-- refreshed on update. Reused by every table with an updated_at column.
+create or replace function public.set_updated_at()
+returns trigger language plpgsql
+set search_path = '' as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger institutes_set_updated_at
+  before update on public.institutes
+  for each row execute function public.set_updated_at();
+
+create trigger profiles_set_updated_at
+  before update on public.profiles
+  for each row execute function public.set_updated_at();

@@ -632,7 +632,7 @@ So that `institute_id` and `user_role` appear in `auth.jwt()` (and thus drive RL
 `supabase/tests/0004_claims_hook.test.sql`:
 ```sql
 begin;
-select plan(2);
+select plan(3);
 
 insert into public.institutes (id, name) values
   ('33333333-3333-3333-3333-333333333333', 'Delta Coaching');
@@ -657,6 +657,17 @@ select is(
   ) -> 'claims' ->> 'user_role',
   'teacher',
   'hook injects user_role');
+
+-- Critical: GoTrue runs the hook AS supabase_auth_admin under RLS. Without an explicit
+-- GRANT + permissive policy the hook reads zero rows and injects no claims.
+-- NOTE: the local `postgres` test role is not a superuser and not a member of
+-- supabase_auth_admin, so `set role supabase_auth_admin` is rejected here — we cannot
+-- exercise the row-read path directly in pgTAP. We assert the GRANT is present; the
+-- full hook-under-RLS path is verified end-to-end by the Task 14 e2e login.
+select is(
+  has_table_privilege('supabase_auth_admin', 'public.profiles', 'SELECT'),
+  true,
+  'supabase_auth_admin can SELECT profiles (required for token hook under RLS)');
 
 select * from finish();
 rollback;
@@ -695,6 +706,16 @@ end $$;
 -- The auth admin role must be able to run the hook.
 grant execute on function public.custom_access_token_hook(jsonb) to supabase_auth_admin;
 revoke execute on function public.custom_access_token_hook(jsonb) from authenticated, anon, public;
+
+-- GoTrue calls the hook AS supabase_auth_admin. The function is not SECURITY DEFINER,
+-- so it reads public.profiles under that role + RLS. Without these, the read returns
+-- zero rows and claims are never injected (login silently yields no institute_id/role).
+grant usage on schema public to supabase_auth_admin;
+grant select on public.profiles to supabase_auth_admin;
+create policy profiles_select_auth_admin
+  on public.profiles for select
+  to supabase_auth_admin
+  using (true);
 ```
 
 - [ ] **Step 4: Register the hook in `config.toml`**
@@ -1332,8 +1353,26 @@ test('new user signs up, creates institute, lands on dashboard', async ({ page }
 
   await expect(page).toHaveURL(/\/dashboard/)
   await expect(page.getByText(/Manage your institute/)).toBeVisible()
+
+  // Verify the access-token hook actually minted claims (the part nothing else proves):
+  // read the Supabase auth token from localStorage, decode the JWT payload, and assert
+  // institute_id + user_role are present. Without the hook these would be absent.
+  const claims = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.includes('-auth-token'))
+    if (!key) throw new Error('no supabase auth token in localStorage')
+    const raw = JSON.parse(localStorage.getItem(key)!)
+    const accessToken = raw.access_token ?? raw?.currentSession?.access_token
+    const payload = JSON.parse(atob(accessToken.split('.')[1]))
+    return { institute_id: payload.institute_id, user_role: payload.user_role }
+  })
+  expect(claims.institute_id, 'JWT must carry institute_id claim from the hook').toBeTruthy()
+  expect(claims.user_role).toBe('admin')
 })
 ```
+
+> This claim assertion is the true end-to-end check for the Task 6 access-token hook — it
+> fails if GoTrue cannot read `profiles` as `supabase_auth_admin` (grant/policy missing) or
+> the hook isn't registered in `config.toml`.
 
 - [ ] **Step 3: Run the e2e test (local stack + app must be up)**
 

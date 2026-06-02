@@ -833,11 +833,13 @@ git commit -m "feat: supabase browser/server/admin clients"
 
 - [ ] **Step 1: Add Vitest config**
 
-`vitest.config.ts`:
+`vitest.config.ts` (the `@` alias must be resolved so `@/lib/...` imports work in tests):
 ```ts
 import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
 
 export default defineConfig({
+  resolve: { alias: { '@': fileURLToPath(new URL('./', import.meta.url)) } },
   test: { environment: 'node', include: ['tests/unit/**/*.test.ts'] },
 })
 ```
@@ -1450,3 +1452,4 @@ git commit -m "ci: run db/RLS tests, unit tests, and build"
 - **Deferred from Phase 0 (raised in review, intentionally not done yet):**
   - `institutes` slug/subdomain + uniqueness — depends on an unmade routing decision (subdomain vs path-based tenant URLs). Decide during Phase 1, add a migration then. A bare `unique(name)` is wrong (distinct institutes may share a name).
   - `institutes.plan` validation (enum or check constraint) — defer until plan tiers are actually defined (pricing phase), to avoid baking in guessed tier names.
+  - **`middleware.ts` → `proxy.ts`**: Next.js 16 deprecates the `middleware` file convention in favor of `proxy` (build emits a deprecation warning). The current `middleware.ts` works; migrate to the `proxy.ts` convention in a small follow-up before the warning becomes a hard error in a future Next major.

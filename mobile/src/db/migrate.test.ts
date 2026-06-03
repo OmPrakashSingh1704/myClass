@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createSqlJsDb } from './sqljs-db'
 import { migrate } from './migrate'
+import { MIGRATIONS } from './schema'
 import { getSettings, saveSettings } from '@/repositories/settings'
 
 describe('migrate', () => {
@@ -22,6 +23,6 @@ describe('migrate', () => {
     expect(await getSettings(db)).toEqual({ institute_name: 'Acme Coaching', teacher_name: 'Asha' })
 
     const ver = await db.query<{ version: number }>('select max(version) as version from schema_version')
-    expect(ver[0].version).toBe(1)
+    expect(ver[0].version).toBe(Math.max(...MIGRATIONS.map((m) => m.version)))
   })
 })

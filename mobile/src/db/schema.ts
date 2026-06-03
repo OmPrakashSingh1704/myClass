@@ -124,4 +124,10 @@ export const MIGRATIONS: Migration[] = [
       `insert or ignore into fee_receipt_counter (id) values (1)`,
     ],
   },
+  {
+    version: 2,
+    statements: [
+      `create unique index if not exists students_roll_uniq on students(roll_no) where roll_no is not null`,
+    ],
+  },
 ]

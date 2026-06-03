@@ -32,6 +32,24 @@ type FormState = { name: string; roll_no: string; parent_name: string; father_ph
 const EMPTY_FORM: FormState = { name: '', roll_no: '', parent_name: '', father_phone: '', mother_phone: '' }
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim())
 
+/** Downscale an image to a max edge and re-encode as JPEG so uploads stay small. Browser-only. */
+async function downscaleImage(file: File, maxEdge = 600, quality = 0.85): Promise<Blob> {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
+  const w = Math.max(1, Math.round(bitmap.width * scale))
+  const h = Math.max(1, Math.round(bitmap.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('no canvas context')
+  ctx.drawImage(bitmap, 0, 0, w, h)
+  bitmap.close?.()
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', quality),
+  )
+}
+
 export function Roster(
   { batchId, batchName, initialStudents, instituteId }:
   { batchId: string; batchName: string; initialStudents: RosterStudent[]; instituteId: string },
@@ -116,10 +134,19 @@ export function Roster(
     if (photoInputRef.current) photoInputRef.current.value = ''
     if (!file || !studentId) return
     setError(null); setMsg(null)
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+    let upload: Blob = file
+    let ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+    let contentType = file.type || 'application/octet-stream'
+    try {
+      upload = await downscaleImage(file)
+      ext = 'jpg'
+      contentType = 'image/jpeg'
+    } catch {
+      // Couldn't decode/resize (e.g. HEIC) — upload the original; the bucket size limit still applies.
+    }
     const path = `${instituteId}/${studentId}.${ext}`
     const { error: upErr } = await supabase.storage
-      .from('student-photos').upload(path, file, { upsert: true, contentType: file.type })
+      .from('student-photos').upload(path, upload, { upsert: true, contentType })
     if (upErr) { setError(upErr.message); return }
     const { error: dbErr } = await supabase.from('students').update({ photo_path: path }).eq('id', studentId)
     if (dbErr) { setError(dbErr.message); return }

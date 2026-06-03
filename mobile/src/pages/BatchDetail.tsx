@@ -148,6 +148,7 @@ export function BatchDetail() {
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" size="sm"><Link to={`/batches/${id}/attendance`}>Attendance →</Link></Button>
         <Button asChild variant="outline" size="sm"><Link to={`/batches/${id}/consolidated`}>Consolidated →</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to={`/batches/${id}/fees`}>Fees →</Link></Button>
       </div>
 
       <div className="flex flex-wrap gap-2">

@@ -6,6 +6,9 @@ import { Batches } from '@/pages/Batches'
 import { BatchDetail } from '@/pages/BatchDetail'
 import { Attendance } from '@/pages/Attendance'
 import { Consolidated } from '@/pages/Consolidated'
+import { Fees } from '@/pages/Fees'
+import { BatchFees } from '@/pages/BatchFees'
+import { Receipt } from '@/pages/Receipt'
 import { Placeholder } from '@/pages/Placeholder'
 
 export default function App() {
@@ -18,7 +21,9 @@ export default function App() {
           <Route path="/batches/:id" element={<BatchDetail />} />
           <Route path="/batches/:id/attendance" element={<Attendance />} />
           <Route path="/batches/:id/consolidated" element={<Consolidated />} />
-          <Route path="/fees" element={<Placeholder title="Fees" phase="D" />} />
+          <Route path="/batches/:id/fees" element={<BatchFees />} />
+          <Route path="/receipt/:paymentId" element={<Receipt />} />
+          <Route path="/fees" element={<Fees />} />
           <Route path="/templates" element={<Placeholder title="Marksheet templates" phase="E" />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>

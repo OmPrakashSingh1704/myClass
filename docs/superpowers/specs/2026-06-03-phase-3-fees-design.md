@@ -96,7 +96,12 @@ recursion-safe helper scopes payments by their invoice's student:
 
 **`fee_payments`**
 - SELECT: `institute_id = jwt_institute_id()` AND (`admin` OR `teacher_can_access_invoice(invoice_id)`).
-- INSERT: `institute_id = jwt_institute_id()` AND (`admin` OR `teacher_can_access_invoice(invoice_id)`).
+- INSERT: **no direct-insert policy** — payments are created ONLY through the `record_payment`
+  `SECURITY DEFINER` RPC (which bypasses RLS). This is deliberate: a direct insert would bypass the
+  RPC's overpayment rejection, sequential receipt numbering, and `recorded_by` integrity. Both admins
+  and owning teachers record payments via the RPC (it checks admin-or-owning-teacher itself).
+  (Found in adversarial review: a direct teacher insert allowed a 999,999 overpayment + forged
+  receipt_no — closed by removing the policy.)
 - UPDATE/DELETE: admin-only (recorded payments are immutable to teachers; corrections by admin).
 
 **`fee_receipt_counters`** — no direct policy needed for app users; only the `record_payment`
@@ -169,3 +174,8 @@ writes, but the receipt counter is only reachable through `record_payment`).
   sequence; revisit if a financial-year reset is needed.
 - Discounts, late fees, GST/tax lines, refunds/credit notes — deferred.
 - Recurring auto-generation (cron) — generation stays a manual admin action in V1.
+- **Cross-tenant FK references (minor integrity, raised in review):** an admin could create an
+  invoice/payment referencing a student/invoice from another tenant (the FKs don't enforce
+  same-`institute_id`). Not a read/escalation path (RLS still gates visibility), but a dangling-
+  reference integrity gap that also exists for enrollments etc. Harden later with a same-tenant
+  check (trigger/validating helper) across these FKs.

@@ -3,7 +3,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1'
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
-const grade = (p: number | null) => p === null ? '-' : p >= 90 ? 'A' : p >= 75 ? 'B' : p >= 60 ? 'C' : p >= 40 ? 'D' : 'F'
+const grade = (p: number | null) => p === null ? '—' : p >= 90 ? 'A' : p >= 75 ? 'B' : p >= 60 ? 'C' : p >= 40 ? 'D' : 'F'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
                passed: obtained !== null && obtained >= Number(s.pass_marks) }
     })
     const pct = totalMax === 0 ? null : Math.round((totalObt / totalMax) * 100)
-    const result = pct === null ? '-' : pct >= 40 ? 'Pass' : 'Fail'
+    const result = pct === null ? '—' : pct >= 40 ? 'Pass' : 'Fail'
 
     const pdf = await PDFDocument.create()
     const page = pdf.addPage([595, 842])
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
       line(`${r.name.padEnd(18)} ${(r.obtained ?? '-')} / ${r.max}          ${r.passed ? 'Pass' : 'Fail'}`)
     }
     y -= 6
-    line(`Total: ${totalObt} / ${totalMax}    Percentage: ${pct === null ? '-' : pct + '%'}    Grade: ${grade(pct)}`, bold)
+    line(`Total: ${totalObt} / ${totalMax}    Percentage: ${pct === null ? '—' : pct + '%'}    Grade: ${grade(pct)}`, bold)
     line(`Result: ${result}`, bold)
 
     const bytes = await pdf.save()

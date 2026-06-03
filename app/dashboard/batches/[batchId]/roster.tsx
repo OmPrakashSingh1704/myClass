@@ -24,6 +24,8 @@ export type RosterStudent = {
   parent_name: string | null
   father_phone: string | null
   mother_phone: string | null
+  photo_path: string | null
+  photo_url: string | null
 }
 
 type FormState = { name: string; roll_no: string; parent_name: string; father_phone: string; mother_phone: string }
@@ -31,12 +33,14 @@ const EMPTY_FORM: FormState = { name: '', roll_no: '', parent_name: '', father_p
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim())
 
 export function Roster(
-  { batchId, batchName, initialStudents }:
-  { batchId: string; batchName: string; initialStudents: RosterStudent[] },
+  { batchId, batchName, initialStudents, instituteId }:
+  { batchId: string; batchName: string; initialStudents: RosterStudent[]; instituteId: string },
 ) {
   const router = useRouter()
   const supabase = createClient()
   const fileRef = useRef<HTMLInputElement>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const photoTargetRef = useRef<string | null>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -99,6 +103,28 @@ export function Roster(
     } finally {
       if (fileRef.current) fileRef.current.value = ''
     }
+  }
+
+  function pickPhoto(studentId: string) {
+    photoTargetRef.current = studentId
+    photoInputRef.current?.click()
+  }
+
+  async function onPhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    const studentId = photoTargetRef.current
+    if (photoInputRef.current) photoInputRef.current.value = ''
+    if (!file || !studentId) return
+    setError(null); setMsg(null)
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+    const path = `${instituteId}/${studentId}.${ext}`
+    const { error: upErr } = await supabase.storage
+      .from('student-photos').upload(path, file, { upsert: true, contentType: file.type })
+    if (upErr) { setError(upErr.message); return }
+    const { error: dbErr } = await supabase.from('students').update({ photo_path: path }).eq('id', studentId)
+    if (dbErr) { setError(dbErr.message); return }
+    setMsg('Photo updated.')
+    router.refresh()
   }
 
   return (
@@ -177,10 +203,20 @@ export function Roster(
       {msg && <p className="text-sm text-emerald-600">{msg}</p>}
       {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-      {/* Roster table — columns: Name, Roll, Parent, Father phone, Mother phone, actions */}
+      {/* hidden input used by the per-row photo upload */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={onPhotoSelected}
+      />
+
+      {/* Roster table — columns: Photo, Name, Roll, Parent, Father phone, Mother phone, actions */}
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead>Photo</TableHead>
             <TableHead>Name</TableHead>
             <TableHead>Roll</TableHead>
             <TableHead>Parent</TableHead>
@@ -192,6 +228,20 @@ export function Roster(
         <TableBody>
           {initialStudents.map((s) => (
             <TableRow key={s.id}>
+              <TableCell>
+                <div className="flex items-center gap-2">
+                  {s.photo_url ? (
+                    <img src={s.photo_url} alt={s.name} className="size-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">
+                      {s.name.slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => pickPhoto(s.id)}>
+                    {s.photo_url ? 'Change' : 'Upload'}
+                  </Button>
+                </div>
+              </TableCell>
               <TableCell>{s.name}</TableCell>
               <TableCell>{s.roll_no}</TableCell>
               <TableCell>{s.parent_name}</TableCell>
@@ -207,7 +257,7 @@ export function Roster(
           ))}
           {initialStudents.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="text-center text-muted-foreground">No students yet.</TableCell>
+              <TableCell colSpan={7} className="text-center text-muted-foreground">No students yet.</TableCell>
             </TableRow>
           )}
         </TableBody>

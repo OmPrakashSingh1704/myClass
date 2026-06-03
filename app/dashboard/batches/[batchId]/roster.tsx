@@ -44,6 +44,9 @@ export function Roster(
 
   const set = (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }))
+  // Phone fields accept only digits and common separators (+ - ( ) space) — strip letters as typed.
+  const setPhone = (k: 'father_phone' | 'mother_phone') => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value.replace(/[^\d+\-() ]/g, '') }))
   const startEdit = (s: RosterStudent) => {
     setEditingId(s.id)
     setForm({
@@ -144,18 +147,22 @@ export function Roster(
               <Label htmlFor="roster-father">Father phone</Label>
               <Input
                 id="roster-father"
+                type="tel"
+                inputMode="tel"
                 placeholder="Father phone"
                 value={form.father_phone}
-                onChange={set('father_phone')}
+                onChange={setPhone('father_phone')}
               />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="roster-mother">Mother phone</Label>
               <Input
                 id="roster-mother"
+                type="tel"
+                inputMode="tel"
                 placeholder="Mother phone"
                 value={form.mother_phone}
-                onChange={set('mother_phone')}
+                onChange={setPhone('mother_phone')}
               />
             </div>
             <Button type="submit">{editingId ? 'Save' : 'Add student'}</Button>

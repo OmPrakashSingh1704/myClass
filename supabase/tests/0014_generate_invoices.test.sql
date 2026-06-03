@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(6);
 
 insert into public.institutes (id, name) values ('d0000000-0000-0000-0000-0000000000d1', 'Inst D');
 insert into auth.users (id, email) values
@@ -39,6 +39,12 @@ select is((select amount::int from public.fee_invoices where student_id='0000000
 select is(
   public.generate_invoices('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000d8',
     date '2026-06-30', '2026-06') ->> 'skipped', '2', 're-run skips existing (idempotent)');
+
+-- blank period_label rejected (it's the idempotency key for plan invoices)
+select throws_ok(
+  $r$ select public.generate_invoices('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000d8',
+        date '2026-06-30', '') $r$,
+  '22023', null, 'blank period_label rejected');
 
 select pg_temp.act('d0000000-0000-0000-0000-0000000000e1','d0000000-0000-0000-0000-0000000000d1','teacher');
 select throws_ok(

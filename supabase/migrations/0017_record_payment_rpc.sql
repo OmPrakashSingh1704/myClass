@@ -26,7 +26,9 @@ begin
   select institute_id, role::text into inst, caller_role from public.profiles where id = caller;
   if inst is null then raise exception 'no profile' using errcode = '42501'; end if;
 
-  select * into v_inv from public.fee_invoices where id = p_invoice_id;
+  -- FOR UPDATE locks the invoice row so concurrent payments serialize (prevents two
+  -- simultaneous payments both passing the balance check and overpaying).
+  select * into v_inv from public.fee_invoices where id = p_invoice_id for update;
   if v_inv is null or v_inv.institute_id <> inst then
     raise exception 'invoice not in your institute' using errcode = '42501';
   end if;

@@ -33,6 +33,12 @@ begin
     raise exception 'batch not in your institute' using errcode = '42501';
   end if;
 
+  -- period_label is the idempotency key for plan invoices; require it so the partial-unique
+  -- index (which treats NULL as distinct) actually backstops re-generation.
+  if p_period_label is null or btrim(p_period_label) = '' then
+    raise exception 'period_label required' using errcode = '22023';
+  end if;
+
   for v_student in
     select e.student_id from public.enrollments e where e.batch_id = p_batch_id
   loop

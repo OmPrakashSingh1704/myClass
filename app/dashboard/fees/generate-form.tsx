@@ -37,7 +37,7 @@ export function GenerateForm({ plans, batches }: { plans: Plan[]; batches: Batch
         <option value="">Batch…</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
       <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-      <input placeholder="Period (e.g. 2026-06)" value={period} onChange={(e) => setPeriod(e.target.value)} />
+      <input required placeholder="Period (e.g. 2026-06)" value={period} onChange={(e) => setPeriod(e.target.value)} />
       <button type="submit">Generate invoices</button>
       {msg && <span style={{ color: 'green' }}>{msg}</span>}
       {error && <span role="alert" style={{ color: 'crimson' }}>{error}</span>}

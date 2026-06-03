@@ -1,5 +1,6 @@
 import { HashRouter, Routes, Route } from 'react-router-dom'
 import { AppShell } from '@/components/app-shell'
+import { BackButtonHandler } from '@/components/back-button-handler'
 import { Home } from '@/pages/Home'
 import { Settings } from '@/pages/Settings'
 import { Batches } from '@/pages/Batches'
@@ -16,6 +17,7 @@ import { ExamDetail } from '@/pages/ExamDetail'
 export default function App() {
   return (
     <HashRouter>
+      <BackButtonHandler />
       <AppShell>
         <Routes>
           <Route path="/" element={<Home />} />

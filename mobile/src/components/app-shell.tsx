@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, Wallet, FileText, Settings as SettingsIcon, GraduationCap } from 'lucide-react'
+import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { LayoutDashboard, Users, Wallet, FileText, Settings as SettingsIcon, GraduationCap, ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -12,6 +13,8 @@ const NAV = [
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const navigate = useNavigate()
+  const location = useLocation()
   return (
     <div className="flex min-h-screen bg-muted/20">
       <aside className="hidden w-64 shrink-0 flex-col border-r bg-card px-3 py-4 md:flex">
@@ -49,7 +52,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <span className="text-sm font-semibold">MyClass</span>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">
+          {location.pathname !== '/' && (
+            <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={() => navigate(-1)}>
+              <ArrowLeft className="size-4" /> Back
+            </Button>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   )

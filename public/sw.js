@@ -20,3 +20,26 @@ self.addEventListener('fetch', (event) => {
     }),
   )
 })
+
+self.addEventListener('push', (event) => {
+  let data = {}
+  try { data = event.data ? event.data.json() : {} } catch { data = {} }
+  const title = data.title || 'MyClass Online'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      data: { url: data.url || '/dashboard/notices' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || '/dashboard/notices'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if ('focus' in c) { c.navigate(url); return c.focus() } }
+      return self.clients.openWindow(url)
+    }),
+  )
+})

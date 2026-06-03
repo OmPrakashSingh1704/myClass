@@ -28,14 +28,12 @@ create policy fee_invoices_update on public.fee_invoices for update
 create policy fee_invoices_delete on public.fee_invoices for delete
   using (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin');
 
--- FEE_PAYMENTS (admin full; teacher read+insert for own-batch invoices)
+-- FEE_PAYMENTS (admin read/update/delete; no direct-insert policy — payments are written
+-- exclusively via the record_payment SECURITY DEFINER RPC, which bypasses RLS)
 alter table public.fee_payments enable row level security;
 create policy fee_payments_select on public.fee_payments for select
   using (institute_id = public.jwt_institute_id()
          and (public.jwt_role() = 'admin' or public.teacher_can_access_invoice(invoice_id)));
-create policy fee_payments_insert on public.fee_payments for insert
-  with check (institute_id = public.jwt_institute_id()
-              and (public.jwt_role() = 'admin' or public.teacher_can_access_invoice(invoice_id)));
 create policy fee_payments_update on public.fee_payments for update
   using (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin')
   with check (institute_id = public.jwt_institute_id() and public.jwt_role() = 'admin');

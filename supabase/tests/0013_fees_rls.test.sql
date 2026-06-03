@@ -47,18 +47,21 @@ select throws_ok(
   $i$ insert into public.fee_invoices (student_id, amount, period_label)
       values ('00000000-0000-0000-0000-0000000000c8', 500, 'adhoc') $i$,
   '42501', null, 'T1 cannot create invoices');
-select lives_ok(
-  $i$ insert into public.fee_payments (invoice_id, amount, receipt_no)
-      values ('00000000-0000-0000-0000-00000000a001', 200, 'R-TST-1') $i$,
-  'T1 can record payment for own-batch invoice');
+-- Payments are RPC-only: even for an own-batch invoice, a teacher cannot DIRECTLY insert
+-- (no insert policy) — this prevents bypassing record_payment's balance/receipt guarantees.
 select throws_ok(
   $i$ insert into public.fee_payments (invoice_id, amount, receipt_no)
-      values ('00000000-0000-0000-0000-00000000a002', 200, 'R-TST-2') $i$,
-  '42501', null, 'T1 cannot pay another batch invoice');
+      values ('00000000-0000-0000-0000-00000000a001', 200, 'R-TST-1') $i$,
+  '42501', null, 'T1 cannot directly insert a payment (record_payment RPC only)');
 
 select pg_temp.act('a0000000-0000-0000-0000-00000000aa01','a0000000-0000-0000-0000-0000000000a1','admin');
 select is((select count(*)::int from public.fee_invoices), 2, 'Admin A sees all invoices');
 select is((select count(*)::int from public.fee_plans), 1, 'Admin A sees the plan');
+-- even an admin cannot DIRECTLY insert a payment (record_payment RPC is the only write path)
+select throws_ok(
+  $i$ insert into public.fee_payments (invoice_id, amount, receipt_no)
+      values ('00000000-0000-0000-0000-00000000a001', 100, 'R-ADM-1') $i$,
+  '42501', null, 'admin cannot directly insert a payment either (RPC only)');
 
 select pg_temp.act('b0000000-0000-0000-0000-00000000bb01','b0000000-0000-0000-0000-0000000000b1','admin');
 select is((select count(*)::int from public.fee_invoices), 0, 'Admin B sees no A invoices');

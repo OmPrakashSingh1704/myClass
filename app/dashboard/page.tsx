@@ -21,6 +21,7 @@ export default async function DashboardPage() {
         <>
           <p><a href="/dashboard/me/attendance">→ Attendance</a></p>
           <p><a href="/dashboard/me/fees">→ Fees</a></p>
+          <p><a href="/dashboard/me/marks">→ Marks</a></p>
           <p><a href="/dashboard/notices">→ Notices</a></p>
         </>
       )}

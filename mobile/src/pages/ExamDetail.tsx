@@ -7,6 +7,7 @@ import { getSettings, type Settings } from '@/repositories/settings'
 import { downloadMarksheet } from '@/lib/marksheet-pdf'
 import { buildMarksheet } from '@/lib/marksheet'
 import { WhatsAppButtons } from '@/components/whatsapp-buttons'
+import { NotifyAll } from '@/components/notify-all'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
@@ -72,6 +73,14 @@ export function ExamDetail() {
         <h1 className="text-2xl font-semibold tracking-tight">{exam?.name ?? 'Exam'}</h1>
         <p className="text-sm text-muted-foreground">Enter marks; download per-student marksheets.</p>
       </div>
+
+      <NotifyAll
+        countryCode={settings?.country_code ?? '91'}
+        recipients={students.map((st) => ({
+          id: st.id, name: st.name,
+          father: st.father_phone, mother: st.mother_phone, message: marksMessage(st),
+        }))}
+      />
 
       <Table>
         <TableHeader>

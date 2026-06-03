@@ -7,6 +7,7 @@ import { listSessions, listRecords } from '@/repositories/attendance'
 import { getSettings, type Settings } from '@/repositories/settings'
 import { buildConsolidated, exportRegister, type ConsolidatedRow, type Sess, type Rec, type Stu } from '@/lib/attendance'
 import { WhatsAppButtons } from '@/components/whatsapp-buttons'
+import { NotifyAll } from '@/components/notify-all'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
@@ -42,6 +43,9 @@ export function Consolidated() {
     })()
   }, [db, id])
 
+  const attMsg = (r: ConsolidatedRow) =>
+    `${settings?.institute_name || 'MyClass'}\nAttendance for ${r.name}\nPresent ${r.present}, Absent ${r.absent}, Late ${r.late} (${r.pctPresent === null ? '—' : `${r.pctPresent}%`} present).`
+
   return (
     <section className="space-y-6">
       <div>
@@ -59,6 +63,15 @@ export function Consolidated() {
         >
           Export register (Excel)
         </Button>
+        <NotifyAll
+          countryCode={settings?.country_code ?? '91'}
+          recipients={rows.map((r) => ({
+            id: r.id, name: r.name,
+            father: phoneById[r.id]?.father ?? null,
+            mother: phoneById[r.id]?.mother ?? null,
+            message: attMsg(r),
+          }))}
+        />
       </div>
 
       <Table>
@@ -85,7 +98,7 @@ export function Consolidated() {
                   father={phoneById[r.id]?.father ?? null}
                   mother={phoneById[r.id]?.mother ?? null}
                   countryCode={settings?.country_code ?? '91'}
-                  message={`${settings?.institute_name || 'MyClass'}\nAttendance for ${r.name}\nPresent ${r.present}, Absent ${r.absent}, Late ${r.late} (${r.pctPresent === null ? '—' : `${r.pctPresent}%`} present).`}
+                  message={attMsg(r)}
                 />
               </TableCell>
             </TableRow>

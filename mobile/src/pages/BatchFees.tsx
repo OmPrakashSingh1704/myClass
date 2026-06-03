@@ -6,6 +6,7 @@ import { listPlans, generateInvoices, listDues, recordPayment, type Due, type Fe
 import { getSettings, type Settings } from '@/repositories/settings'
 import { formatMoney } from '@/lib/fees'
 import { WhatsAppButtons } from '@/components/whatsapp-buttons'
+import { NotifyAll } from '@/components/notify-all'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -77,12 +78,23 @@ export function BatchFees() {
     } catch (err) { setError(String((err as Error)?.message ?? err)) }
   }
 
+  const feeMsg = (d: Due) =>
+    `${settings?.institute_name || 'MyClass'}\nFee reminder for ${d.student_name}\n${d.title ?? 'Fees'}: pending ${formatMoney(d.balance)} (of ${formatMoney(d.amount)}).`
+
   return (
     <section className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Fees — {batch?.name ?? ''}</h1>
         <p className="text-sm text-muted-foreground">Generate invoices and record payments.</p>
       </div>
+
+      <NotifyAll
+        countryCode={settings?.country_code ?? '91'}
+        recipients={dues.filter((d) => d.balance > 0).map((d) => ({
+          id: d.invoice_id, name: d.student_name,
+          father: d.father_phone, mother: d.mother_phone, message: feeMsg(d),
+        }))}
+      />
 
       <Card>
         <CardContent className="pt-6">
@@ -163,7 +175,7 @@ export function BatchFees() {
                       father={d.father_phone}
                       mother={d.mother_phone}
                       countryCode={settings?.country_code ?? '91'}
-                      message={`${settings?.institute_name || 'MyClass'}\nFee reminder for ${d.student_name}\n${d.title ?? 'Fees'}: pending ${formatMoney(d.balance)} (of ${formatMoney(d.amount)}).`}
+                      message={feeMsg(d)}
                     />
                   )}
                   {d.balance > 0 && <Button variant="outline" size="sm" onClick={() => startPay(d)}>Record payment</Button>}

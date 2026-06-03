@@ -1,7 +1,8 @@
 import { requireProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { resolveMyStudents } from '@/lib/portal/my-students'
+import { resolveMyStudents, signedPhotoUrl } from '@/lib/portal/my-students'
 import { StudentSwitcher } from '../student-switcher'
+import { PortalHeader } from '../portal-header'
 import { buildMarksheet, type SubjectDef, type MarkRow } from '@/lib/exams/marksheet'
 import { DownloadMarksheet } from '@/app/dashboard/download-marksheet'
 import { Card, CardContent } from '@/components/ui/card'
@@ -19,6 +20,7 @@ export default async function MyMarksPage({ searchParams }: { searchParams: Prom
     </section>
   )
   const current = mine.find((s) => s.id === studentId) ?? mine[0]
+  const photoUrl = await signedPhotoUrl(current.photo_path)
 
   const supabase = await createClient()
   // exams visible to this student (RLS: is_my_exam). Then per exam, subjects + this student's marks.
@@ -37,10 +39,7 @@ export default async function MyMarksPage({ searchParams }: { searchParams: Prom
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Marks — {current.name}</h1>
-        <p className="text-sm text-muted-foreground">Exam results and marksheets.</p>
-      </div>
+      <PortalHeader title={`Marks — ${current.name}`} subtitle="Exam results and marksheets." name={current.name} photoUrl={photoUrl} />
       <StudentSwitcher students={mine} current={current.id} />
       {exams.length === 0 && <p className="text-sm text-muted-foreground">No results yet.</p>}
       <div className="space-y-3">

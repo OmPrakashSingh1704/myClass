@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
       { global: { headers: { Authorization: authHeader } } })
 
     const { data: exam } = await db.from('exams').select('id, name, exam_date').eq('id', exam_id).maybeSingle()
-    const { data: student } = await db.from('students').select('id, name, roll_no').eq('id', student_id).maybeSingle()
+    const { data: student } = await db.from('students').select('id, name, roll_no, photo_path').eq('id', student_id).maybeSingle()
     if (!exam || !student) return j({ error: 'forbidden' }, 403)
 
     const { data: subs } = await db.from('exam_subjects')
@@ -39,6 +39,24 @@ Deno.serve(async (req) => {
     const page = pdf.addPage([595, 842])
     const font = await pdf.embedFont(StandardFonts.Helvetica)
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
+
+    // Student photo (top-right), if present. Downloaded from the private bucket as the caller (RLS).
+    // pdf-lib embeds PNG/JPG; webp or any failure falls back to a text-only sheet.
+    const photoPath = (student as any).photo_path as string | null
+    if (photoPath) {
+      try {
+        const { data: blob } = await db.storage.from('student-photos').download(photoPath)
+        if (blob) {
+          const bytes = new Uint8Array(await blob.arrayBuffer())
+          const img = photoPath.toLowerCase().endsWith('.png')
+            ? await pdf.embedPng(bytes)
+            : await pdf.embedJpg(bytes)
+          const dim = img.scaleToFit(90, 110)
+          page.drawImage(img, { x: 595 - 50 - dim.width, y: 820 - dim.height, width: dim.width, height: dim.height })
+        }
+      } catch { /* ignore: render text-only marksheet */ }
+    }
+
     let y = 800
     const line = (t: string, f = font, size = 11) => { page.drawText(t, { x: 50, y, size, font: f, color: rgb(0, 0, 0) }); y -= size + 8 }
     line('Marksheet', bold, 18)

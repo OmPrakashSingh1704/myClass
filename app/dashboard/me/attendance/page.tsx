@@ -1,7 +1,8 @@
 import { requireProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { resolveMyStudents } from '@/lib/portal/my-students'
+import { resolveMyStudents, signedPhotoUrl } from '@/lib/portal/my-students'
 import { StudentSwitcher } from '../student-switcher'
+import { PortalHeader } from '../portal-header'
 import { buildConsolidated, type Sess, type Rec, type Stu } from '@/lib/attendance/summary'
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
@@ -21,6 +22,7 @@ export default async function MyAttendancePage({ searchParams }: { searchParams:
     </section>
   )
   const current = mine.find((s) => s.id === studentId) ?? mine[0]
+  const photoUrl = await signedPhotoUrl(current.photo_path)
 
   const supabase = await createClient()
   const { data: recs } = await supabase
@@ -36,10 +38,7 @@ export default async function MyAttendancePage({ searchParams }: { searchParams:
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Attendance — {current.name}</h1>
-        <p className="text-sm text-muted-foreground">Summary of attendance records.</p>
-      </div>
+      <PortalHeader title={`Attendance — ${current.name}`} subtitle="Summary of attendance records." name={current.name} photoUrl={photoUrl} />
       <StudentSwitcher students={mine} current={current.id} />
       <Table>
         <TableHeader>

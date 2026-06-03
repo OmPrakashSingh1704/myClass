@@ -1,7 +1,8 @@
 import { requireProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { resolveMyStudents } from '@/lib/portal/my-students'
+import { resolveMyStudents, signedPhotoUrl } from '@/lib/portal/my-students'
 import { StudentSwitcher } from '../student-switcher'
+import { PortalHeader } from '../portal-header'
 import { formatMoney } from '@/lib/fees/status'
 import { DownloadReport } from '../../download-report'
 import {
@@ -30,6 +31,7 @@ export default async function MyFeesPage({ searchParams }: { searchParams: Promi
     </section>
   )
   const current = mine.find((s) => s.id === studentId) ?? mine[0]
+  const photoUrl = await signedPhotoUrl(current.photo_path)
 
   const supabase = await createClient()
   const { data: bals } = await supabase
@@ -38,10 +40,7 @@ export default async function MyFeesPage({ searchParams }: { searchParams: Promi
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Fees — {current.name}</h1>
-        <p className="text-sm text-muted-foreground">Your fee invoices and payment status.</p>
-      </div>
+      <PortalHeader title={`Fees — ${current.name}`} subtitle="Your fee invoices and payment status." name={current.name} photoUrl={photoUrl} />
       <StudentSwitcher students={mine} current={current.id} />
       <DownloadReport studentId={current.id} />
       <Table>

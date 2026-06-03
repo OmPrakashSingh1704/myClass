@@ -127,6 +127,15 @@ export function Roster(
     router.refresh()
   }
 
+  async function removePhoto(studentId: string, photoPath: string | null) {
+    setError(null); setMsg(null)
+    if (photoPath) await supabase.storage.from('student-photos').remove([photoPath])
+    const { error } = await supabase.from('students').update({ photo_path: null }).eq('id', studentId)
+    if (error) { setError(error.message); return }
+    setMsg('Photo removed.')
+    router.refresh()
+  }
+
   return (
     <div className="space-y-6">
       {/* Toolbar */}
@@ -240,6 +249,11 @@ export function Roster(
                   <Button type="button" variant="ghost" size="sm" onClick={() => pickPhoto(s.id)}>
                     {s.photo_url ? 'Change' : 'Upload'}
                   </Button>
+                  {s.photo_url && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removePhoto(s.id, s.photo_path)}>
+                      Remove
+                    </Button>
+                  )}
                 </div>
               </TableCell>
               <TableCell>{s.name}</TableCell>

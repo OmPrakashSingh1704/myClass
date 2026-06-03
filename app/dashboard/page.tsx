@@ -16,6 +16,7 @@ export default async function DashboardPage() {
       <p><a href="/dashboard/batches">→ Manage batches &amp; students</a></p>
       {profile.role === 'admin' && <p><a href="/dashboard/fees">→ Fees &amp; plans</a></p>}
       {profile.role === 'admin' && <p><a href="/dashboard/students">→ Students &amp; logins</a></p>}
+      {profile.role === 'admin' && <p><a href="/dashboard/templates">→ Marksheet templates</a></p>}
       {(profile.role === 'parent' || profile.role === 'student') && (
         <>
           <p><a href="/dashboard/me/attendance">→ Attendance</a></p>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent, type ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useDb } from '@/db/provider'
 import { getBatch, type Batch } from '@/repositories/batches'
 import {
@@ -143,6 +143,11 @@ export function BatchDetail() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{batch?.name ?? 'Batch'}</h1>
         <p className="text-sm text-muted-foreground">{batch?.subject ?? 'Roster & students'}</p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm"><Link to={`/batches/${id}/attendance`}>Attendance →</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to={`/batches/${id}/consolidated`}>Consolidated →</Link></Button>
       </div>
 
       <div className="flex flex-wrap gap-2">

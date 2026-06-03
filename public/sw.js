@@ -35,7 +35,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/dashboard/notices'
+  let url = (event.notification.data && event.notification.data.url) || '/dashboard/notices'
+  // Only allow same-origin relative paths (reject "//host", absolute, or javascript: URLs)
+  // to prevent open-redirect/XSS from a forged push payload.
+  if (!/^\/(?!\/)/.test(url)) url = '/dashboard/notices'
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) { if ('focus' in c) { c.navigate(url); return c.focus() } }

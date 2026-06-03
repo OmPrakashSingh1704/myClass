@@ -35,6 +35,21 @@ export async function loadPhotoSrc(path: string): Promise<string | null> {
   }
 }
 
+/** Read a stored photo as raw bytes (for embedding in a PDF). */
+export async function loadPhotoBytes(path: string): Promise<Uint8Array | null> {
+  try {
+    const res = await Filesystem.readFile({ path, directory: Directory.Data })
+    const b64 = typeof res.data === 'string' ? res.data : ''
+    if (!b64) return null
+    const bin = atob(b64)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    return bytes
+  } catch {
+    return null
+  }
+}
+
 export async function deletePhoto(path: string): Promise<void> {
   try {
     await Filesystem.deleteFile({ path, directory: Directory.Data })

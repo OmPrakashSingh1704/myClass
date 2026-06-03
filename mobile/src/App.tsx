@@ -9,7 +9,9 @@ import { Consolidated } from '@/pages/Consolidated'
 import { Fees } from '@/pages/Fees'
 import { BatchFees } from '@/pages/BatchFees'
 import { Receipt } from '@/pages/Receipt'
-import { Placeholder } from '@/pages/Placeholder'
+import { Templates } from '@/pages/Templates'
+import { Exams } from '@/pages/Exams'
+import { ExamDetail } from '@/pages/ExamDetail'
 
 export default function App() {
   return (
@@ -22,9 +24,11 @@ export default function App() {
           <Route path="/batches/:id/attendance" element={<Attendance />} />
           <Route path="/batches/:id/consolidated" element={<Consolidated />} />
           <Route path="/batches/:id/fees" element={<BatchFees />} />
+          <Route path="/batches/:id/exams" element={<Exams />} />
+          <Route path="/batches/:id/exams/:examId" element={<ExamDetail />} />
           <Route path="/receipt/:paymentId" element={<Receipt />} />
           <Route path="/fees" element={<Fees />} />
-          <Route path="/templates" element={<Placeholder title="Marksheet templates" phase="E" />} />
+          <Route path="/templates" element={<Templates />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </AppShell>

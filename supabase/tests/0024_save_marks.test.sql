@@ -1,5 +1,5 @@
 begin;
-select plan(7);
+select plan(9);
 
 insert into public.institutes (id, name) values ('e0000000-0000-0000-0000-0000000000e1', 'Inst E');
 insert into auth.users (id, email) values
@@ -51,6 +51,14 @@ select is(
     {"student_id":"00000000-0000-0000-0000-0000000000a8","exam_subject_id":"00000000-0000-0000-0000-0000000000e5","obtained_marks":null}
   ]$j$::jsonb) ->> 'cleared', '1', 'null clears the mark');
 select is((select count(*)::int from public.marks where exam_id='00000000-0000-0000-0000-0000000000c1'), 0, 'mark removed');
+
+-- malformed value is skipped per-row (does not abort the whole call); good row in same batch still saved
+select is(
+  public.save_marks('00000000-0000-0000-0000-0000000000c1', $j$[
+    {"student_id":"00000000-0000-0000-0000-0000000000a8","exam_subject_id":"00000000-0000-0000-0000-0000000000e5","obtained_marks":"abc"},
+    {"student_id":"00000000-0000-0000-0000-0000000000a8","exam_subject_id":"00000000-0000-0000-0000-0000000000e5","obtained_marks":88}
+  ]$j$::jsonb) ->> 'saved', '1', 'malformed row skipped, good row in same batch saved');
+select is((select obtained_marks::int from public.marks where student_id='00000000-0000-0000-0000-0000000000a8'), 88, 'good row persisted despite malformed sibling');
 
 select pg_temp.act('e0000000-0000-0000-0000-0000000000f2','e0000000-0000-0000-0000-0000000000e1','teacher');
 select throws_ok(

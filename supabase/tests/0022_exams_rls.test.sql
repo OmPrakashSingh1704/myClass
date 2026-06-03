@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(15);
 
 insert into public.institutes (id, name) values
   ('a0000000-0000-0000-0000-0000000000a1', 'Inst A'),
@@ -71,6 +71,16 @@ select is((select count(*)::int from public.exams), 2, 'admin sees all exams');
 select pg_temp.act('b0000000-0000-0000-0000-00000000bb01','b0000000-0000-0000-0000-0000000000b1','admin');
 select is((select count(*)::int from public.exams), 0, 'admin B sees no A exams');
 select is((select count(*)::int from public.marks), 0, 'admin B sees no A marks');
+
+-- composite-FK tenant integrity: admin B cannot FK-attach child rows to institute A's exam
+select throws_ok(
+  $i$ insert into public.exam_subjects (institute_id, exam_id, name, max_marks, pass_marks)
+      values ('b0000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-00000000ee01','Inject',100,1) $i$,
+  '23503', null, 'admin B cannot attach exam_subject to tenant A exam');
+select throws_ok(
+  $i$ insert into public.marks (institute_id, exam_id, exam_subject_id, student_id, obtained_marks)
+      values ('b0000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-00000000ee01','00000000-0000-0000-0000-0000000000e5','b0000000-0000-0000-0000-0000000000c9',5) $i$,
+  '23503', null, 'admin B cannot attach mark to tenant A exam');
 
 select * from finish();
 rollback;

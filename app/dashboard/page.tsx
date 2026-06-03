@@ -14,6 +14,7 @@ export default async function DashboardPage() {
       <h1>Welcome{profile.full_name ? `, ${profile.full_name}` : ''}</h1>
       <p>{ROLE_GREETING[profile.role]}</p>
       <p><a href="/dashboard/batches">→ Manage batches &amp; students</a></p>
+      {profile.role === 'admin' && <p><a href="/dashboard/fees">→ Fees &amp; plans</a></p>}
     </section>
   )
 }

@@ -3,6 +3,15 @@ import { requireProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { NewExam } from './new-exam'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
 
 export default async function ExamsPage({ params }: { params: Promise<{ batchId: string }> }) {
   const profile = await requireProfile()
@@ -15,17 +24,37 @@ export default async function ExamsPage({ params }: { params: Promise<{ batchId:
   const canManage = profile.role === 'admin' || profile.role === 'teacher'
 
   return (
-    <section>
-      <h1>Exams — {batch.name}</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Exams — {batch.name}</h1>
+        <p className="text-sm text-muted-foreground">Manage exams for this batch.</p>
+      </div>
       {canManage && <NewExam batchId={batchId} templates={templates ?? []} />}
-      <ul style={{ listStyle: 'none', padding: 0 }}>
-        {(exams ?? []).map((e) => (
-          <li key={e.id} style={{ padding: '0.4rem 0', borderBottom: '1px solid #eee' }}>
-            <Link href={`/dashboard/batches/${batchId}/exams/${e.id}`}>{e.name}{e.exam_date ? ` · ${e.exam_date}` : ''}</Link>
-          </li>
-        ))}
-        {(exams ?? []).length === 0 && <li>No exams yet.</li>}
-      </ul>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Exam</TableHead>
+            <TableHead>Date</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {(exams ?? []).map((e) => (
+            <TableRow key={e.id}>
+              <TableCell>
+                <Button asChild variant="link" className="p-0 h-auto">
+                  <Link href={`/dashboard/batches/${batchId}/exams/${e.id}`}>{e.name}</Link>
+                </Button>
+              </TableCell>
+              <TableCell className="text-muted-foreground">{e.exam_date ?? '—'}</TableCell>
+            </TableRow>
+          ))}
+          {(exams ?? []).length === 0 && (
+            <TableRow>
+              <TableCell colSpan={2} className="text-muted-foreground">No exams yet.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
     </section>
   )
 }

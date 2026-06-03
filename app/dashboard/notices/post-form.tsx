@@ -2,6 +2,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
 
 export function PostForm() {
   const router = useRouter()
@@ -25,11 +29,34 @@ export function PostForm() {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gap: 8, maxWidth: 520, margin: '1rem 0' }}>
-      <input required placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <textarea placeholder="Message" value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
-      <div><button type="submit" disabled={busy}>{busy ? 'Posting…' : 'Post notice'}</button></div>
-      {error && <span role="alert" style={{ color: 'crimson' }}>{error}</span>}
-    </form>
+    <Card>
+      <CardContent className="pt-6">
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="notice-title">Title</Label>
+            <Input
+              id="notice-title"
+              required
+              placeholder="Title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5 w-full">
+            <Label htmlFor="notice-body">Message</Label>
+            <textarea
+              id="notice-body"
+              placeholder="Message"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={3}
+              className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+            />
+          </div>
+          <Button type="submit" disabled={busy}>{busy ? 'Posting…' : 'Post notice'}</Button>
+          {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        </form>
+      </CardContent>
+    </Card>
   )
 }

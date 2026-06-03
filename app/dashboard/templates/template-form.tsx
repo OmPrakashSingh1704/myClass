@@ -2,6 +2,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
 
 type Subj = { name: string; max: string; pass: string }
 
@@ -29,20 +33,59 @@ export function TemplateForm() {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gap: 8, maxWidth: 560, margin: '1rem 0' }}>
-      <input required placeholder="Template name (e.g. Term Exam)" value={name} onChange={(e) => setName(e.target.value)} />
-      {subs.map((s, i) => (
-        <div key={i} style={{ display: 'flex', gap: 6 }}>
-          <input placeholder="Subject" value={s.name} onChange={(e) => setSubs((x) => x.map((v, j) => j === i ? { ...v, name: e.target.value } : v))} />
-          <input type="number" placeholder="Max" value={s.max} onChange={(e) => setSubs((x) => x.map((v, j) => j === i ? { ...v, max: e.target.value } : v))} style={{ width: 70 }} />
-          <input type="number" placeholder="Pass" value={s.pass} onChange={(e) => setSubs((x) => x.map((v, j) => j === i ? { ...v, pass: e.target.value } : v))} style={{ width: 70 }} />
-        </div>
-      ))}
-      <div>
-        <button type="button" onClick={() => setSubs((x) => [...x, { name: '', max: '100', pass: '33' }])}>+ subject</button>{' '}
-        <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Create template'}</button>
-      </div>
-      {error && <span role="alert" style={{ color: 'crimson' }}>{error}</span>}
-    </form>
+    <Card>
+      <CardContent className="pt-6">
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="tpl-name">Template name</Label>
+            <Input
+              id="tpl-name"
+              required
+              placeholder="Template name (e.g. Term Exam)"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            {subs.map((s, i) => (
+              <div key={i} className="flex flex-wrap gap-2">
+                <Input
+                  placeholder="Subject"
+                  value={s.name}
+                  onChange={(e) => setSubs((x) => x.map((v, j) => j === i ? { ...v, name: e.target.value } : v))}
+                />
+                <Input
+                  type="number"
+                  placeholder="Max"
+                  value={s.max}
+                  onChange={(e) => setSubs((x) => x.map((v, j) => j === i ? { ...v, max: e.target.value } : v))}
+                  className="w-20"
+                />
+                <Input
+                  type="number"
+                  placeholder="Pass"
+                  value={s.pass}
+                  onChange={(e) => setSubs((x) => x.map((v, j) => j === i ? { ...v, pass: e.target.value } : v))}
+                  className="w-20"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => setSubs((x) => [...x, { name: '', max: '100', pass: '33' }])}>
+              + subject
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Saving…' : 'Create template'}
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </form>
+      </CardContent>
+    </Card>
   )
 }

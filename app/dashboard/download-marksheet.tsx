@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
 
 export function DownloadMarksheet({ examId, studentId }: { examId: string; studentId: string }) {
   const supabase = createClient()
@@ -14,5 +15,9 @@ export function DownloadMarksheet({ examId, studentId }: { examId: string; stude
     const href = URL.createObjectURL(blob); const a = document.createElement('a')
     a.href = href; a.download = 'marksheet.pdf'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(href)
   }
-  return <button onClick={go} disabled={busy}>{busy ? '…' : 'Marksheet'}</button>
+  return (
+    <Button variant="outline" size="sm" onClick={go} disabled={busy}>
+      {busy ? '…' : 'Marksheet'}
+    </Button>
+  )
 }

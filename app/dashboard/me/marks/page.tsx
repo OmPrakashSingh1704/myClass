@@ -4,12 +4,20 @@ import { resolveMyStudents } from '@/lib/portal/my-students'
 import { StudentSwitcher } from '../student-switcher'
 import { buildMarksheet, type SubjectDef, type MarkRow } from '@/lib/exams/marksheet'
 import { DownloadMarksheet } from '@/app/dashboard/download-marksheet'
+import { Card, CardContent } from '@/components/ui/card'
 
 export default async function MyMarksPage({ searchParams }: { searchParams: Promise<{ studentId?: string }> }) {
   await requireProfile()
   const { studentId } = await searchParams
   const mine = await resolveMyStudents()
-  if (mine.length === 0) return <section><h1>Marks</h1><p>No student linked to your account.</p></section>
+  if (mine.length === 0) return (
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Marks</h1>
+      </div>
+      <p className="text-sm text-muted-foreground">No student linked to your account.</p>
+    </section>
+  )
   const current = mine.find((s) => s.id === studentId) ?? mine[0]
 
   const supabase = await createClient()
@@ -28,20 +36,29 @@ export default async function MyMarksPage({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <section>
-      <h1>Marks — {current.name}</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Marks — {current.name}</h1>
+        <p className="text-sm text-muted-foreground">Exam results and marksheets.</p>
+      </div>
       <StudentSwitcher students={mine} current={current.id} />
-      {exams.length === 0 && <p>No results yet.</p>}
-      {exams.map((e) => {
-        const ms = buildMarksheet(subjectsByExam[e.id] ?? [],
-          (marks ?? []).filter((m: any) => m.exam_id === e.id).map((m: any) => ({ exam_subject_id: m.exam_subject_id, obtained_marks: Number(m.obtained_marks) })) as MarkRow[])
-        return (
-          <div key={e.id} style={{ borderTop: '1px solid #eee', padding: '0.5rem 0' }}>
-            <strong>{e.name}</strong> — {ms.totalObtained}/{ms.totalMax} · {ms.pct === null ? '—' : `${ms.pct}%`} · Grade {ms.grade} · {ms.result}{' '}
-            <DownloadMarksheet examId={e.id} studentId={current.id} />
-          </div>
-        )
-      })}
+      {exams.length === 0 && <p className="text-sm text-muted-foreground">No results yet.</p>}
+      <div className="space-y-3">
+        {exams.map((e) => {
+          const ms = buildMarksheet(subjectsByExam[e.id] ?? [],
+            (marks ?? []).filter((m: any) => m.exam_id === e.id).map((m: any) => ({ exam_subject_id: m.exam_subject_id, obtained_marks: Number(m.obtained_marks) })) as MarkRow[])
+          return (
+            <Card key={e.id}>
+              <CardContent className="flex items-center justify-between gap-4 pt-6">
+                <span className="text-sm">
+                  <strong>{e.name}</strong> — {ms.totalObtained}/{ms.totalMax} · {ms.pct === null ? '—' : `${ms.pct}%`} · Grade {ms.grade} · {ms.result}
+                </span>
+                <DownloadMarksheet examId={e.id} studentId={current.id} />
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
     </section>
   )
 }

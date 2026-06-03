@@ -27,8 +27,11 @@ export default async function BatchFeesPage({ params }: { params: Promise<{ batc
   }
 
   return (
-    <section>
-      <h1>Fees — {batch.name}</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Fees — {batch.name}</h1>
+        <p className="text-sm text-muted-foreground">View dues and record payments for students in this batch.</p>
+      </div>
       <Dues rows={rows} />
     </section>
   )

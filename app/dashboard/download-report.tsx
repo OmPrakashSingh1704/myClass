@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
 
 export function DownloadReport({ studentId }: { studentId: string }) {
   const supabase = createClient()
@@ -20,9 +21,11 @@ export function DownloadReport({ studentId }: { studentId: string }) {
   }
 
   return (
-    <p>
-      <button onClick={download} disabled={busy}>{busy ? 'Generating…' : 'Download report (PDF)'}</button>{' '}
-      {error && <span role="alert" style={{ color: 'crimson' }}>{error}</span>}
-    </p>
+    <div className="flex items-center gap-3">
+      <Button variant="outline" size="sm" onClick={download} disabled={busy}>
+        {busy ? 'Generating…' : 'Download report'}
+      </Button>
+      {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+    </div>
   )
 }

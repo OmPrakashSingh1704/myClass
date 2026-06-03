@@ -19,8 +19,11 @@ export default async function ExamDetail({ params }: { params: Promise<{ batchId
   for (const m of marks ?? []) initial[`${(m as any).student_id}:${(m as any).exam_subject_id}`] = Number((m as any).obtained_marks)
 
   return (
-    <section>
-      <h1>{exam.name}</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{exam.name}</h1>
+        <p className="text-sm text-muted-foreground">Enter and save marks for each student.</p>
+      </div>
       <MarksGrid examId={examId} subjects={(subjects ?? []) as GridSubject[]} students={students} initial={initial} />
     </section>
   )

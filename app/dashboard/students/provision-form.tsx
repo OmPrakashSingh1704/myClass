@@ -2,6 +2,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { provisionMember } from './actions'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
 
 export function ProvisionForm({ studentId }: { studentId: string }) {
   const router = useRouter()
@@ -24,17 +28,54 @@ export function ProvisionForm({ studentId }: { studentId: string }) {
     } finally { setBusy(false) }
   }
 
-  if (!open) return <button onClick={() => setOpen(true)}>Add login</button>
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Add login</Button>
   return (
-    <form onSubmit={submit} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-      <input required type="email" placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input placeholder="name" value={name} onChange={(e) => setName(e.target.value)} />
-      <select value={role} onChange={(e) => setRole(e.target.value as 'student' | 'parent')}>
-        <option value="student">student</option><option value="parent">parent</option>
-      </select>
-      <button type="submit" disabled={busy}>{busy ? '…' : 'Create'}</button>
-      <button type="button" onClick={() => setOpen(false)}>x</button>
-      {msg && <span style={{ color: '#555' }}>{msg}</span>}
-    </form>
+    <Card>
+      <CardContent className="pt-6">
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`email-${studentId}`}>Email</Label>
+            <Input
+              id={`email-${studentId}`}
+              required
+              type="email"
+              placeholder="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`name-${studentId}`}>Name</Label>
+            <Input
+              id={`name-${studentId}`}
+              placeholder="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`role-${studentId}`}>Role</Label>
+            <select
+              id={`role-${studentId}`}
+              value={role}
+              onChange={(e) => setRole(e.target.value as 'student' | 'parent')}
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+            >
+              <option value="student">student</option>
+              <option value="parent">parent</option>
+            </select>
+          </div>
+          <Button type="submit" disabled={busy}>{busy ? '…' : 'Create'}</Button>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>x</Button>
+          {msg && (
+            msg.startsWith('Login created') ? (
+              <p className="text-sm text-emerald-600">{msg}</p>
+            ) : (
+              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{msg}</p>
+            )
+          )}
+        </form>
+      </CardContent>
+    </Card>
   )
 }

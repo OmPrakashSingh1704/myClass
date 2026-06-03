@@ -4,6 +4,18 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { downloadTemplate, parseStudentFile, exportRoster } from '@/lib/students/excel'
 import type { StudentRow } from '@/lib/students/import'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
 
 export type RosterStudent = {
   id: string
@@ -87,46 +99,112 @@ export function Roster(
   }
 
   return (
-    <div>
-      <div style={{ display: 'flex', gap: 8, margin: '1rem 0', flexWrap: 'wrap' }}>
-        <button onClick={() => downloadTemplate()}>Download template</button>
-        <button onClick={() => fileRef.current?.click()}>Import Excel</button>
+    <div className="space-y-6">
+      {/* Toolbar */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadTemplate()}>Download template</Button>
+        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>Import Excel</Button>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden onChange={onImport} />
-        <button onClick={() => exportRoster(initialStudents, `${batchName}-roster.xlsx`)}>Export Excel</button>
+        <Button variant="outline" size="sm" onClick={() => exportRoster(initialStudents, `${batchName}-roster.xlsx`)}>Export Excel</Button>
       </div>
 
-      <form onSubmit={submit} style={{ display: 'flex', gap: 8, margin: '1rem 0', flexWrap: 'wrap' }}>
-        <input required placeholder="Student name" value={form.name} onChange={set('name')} />
-        <input placeholder="Roll no" value={form.roll_no} onChange={set('roll_no')} />
-        <input placeholder="Parent name" value={form.parent_name} onChange={set('parent_name')} />
-        <input placeholder="Father phone" value={form.father_phone} onChange={set('father_phone')} />
-        <input placeholder="Mother phone" value={form.mother_phone} onChange={set('mother_phone')} />
-        <button type="submit">{editingId ? 'Save' : 'Add student'}</button>
-        {editingId && <button type="button" onClick={cancelEdit}>Cancel</button>}
-      </form>
+      {/* Add / Edit form */}
+      <Card>
+        <CardContent className="pt-6">
+          <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="roster-name">Student name</Label>
+              <Input
+                id="roster-name"
+                required
+                placeholder="Student name"
+                value={form.name}
+                onChange={set('name')}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="roster-roll">Roll no</Label>
+              <Input
+                id="roster-roll"
+                placeholder="Roll no"
+                value={form.roll_no}
+                onChange={set('roll_no')}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="roster-parent">Parent name</Label>
+              <Input
+                id="roster-parent"
+                placeholder="Parent name"
+                value={form.parent_name}
+                onChange={set('parent_name')}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="roster-father">Father phone</Label>
+              <Input
+                id="roster-father"
+                placeholder="Father phone"
+                value={form.father_phone}
+                onChange={set('father_phone')}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="roster-mother">Mother phone</Label>
+              <Input
+                id="roster-mother"
+                placeholder="Mother phone"
+                value={form.mother_phone}
+                onChange={set('mother_phone')}
+              />
+            </div>
+            <Button type="submit">{editingId ? 'Save' : 'Add student'}</Button>
+            {editingId && (
+              <Button type="button" variant="outline" onClick={cancelEdit}>Cancel</Button>
+            )}
+          </form>
+        </CardContent>
+      </Card>
 
-      {msg && <p style={{ color: 'green' }}>{msg}</p>}
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
+      {/* Feedback messages */}
+      {msg && <p className="text-sm text-emerald-600">{msg}</p>}
+      {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead>
-          <tr><th align="left">Name</th><th align="left">Roll</th><th align="left">Father</th><th align="left">Mother</th><th /></tr>
-        </thead>
-        <tbody>
+      {/* Roster table — columns: Name, Roll, Parent, Father phone, Mother phone, actions */}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Roll</TableHead>
+            <TableHead>Parent</TableHead>
+            <TableHead>Father phone</TableHead>
+            <TableHead>Mother phone</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {initialStudents.map((s) => (
-            <tr key={s.id} style={{ borderTop: '1px solid #eee' }}>
-              <td>{s.name}</td><td>{s.roll_no}</td><td>{s.father_phone}</td><td>{s.mother_phone}</td>
-              <td align="right">
-                <button onClick={() => startEdit(s)}>Edit</button>{' '}
-                <button onClick={() => removeStudent(s.id)}>Remove</button>
-              </td>
-            </tr>
+            <TableRow key={s.id}>
+              <TableCell>{s.name}</TableCell>
+              <TableCell>{s.roll_no}</TableCell>
+              <TableCell>{s.parent_name}</TableCell>
+              <TableCell>{s.father_phone}</TableCell>
+              <TableCell>{s.mother_phone}</TableCell>
+              <TableCell className="text-right">
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => startEdit(s)}>Edit</Button>
+                  <Button variant="destructive" size="sm" onClick={() => removeStudent(s.id)}>Remove</Button>
+                </div>
+              </TableCell>
+            </TableRow>
           ))}
           {initialStudents.length === 0 && (
-            <tr><td colSpan={5} style={{ padding: '0.5rem 0', color: '#666' }}>No students yet.</td></tr>
+            <TableRow>
+              <TableCell colSpan={6} className="text-center text-muted-foreground">No students yet.</TableCell>
+            </TableRow>
           )}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

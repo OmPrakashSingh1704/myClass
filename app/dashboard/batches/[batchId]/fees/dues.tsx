@@ -3,11 +3,47 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatMoney } from '@/lib/fees/status'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 export type DueRow = {
   invoice_id: string; student_id: string; student_name: string; title: string | null
   amount: number; due_date: string | null; paid: number; balance: number
   status: 'pending' | 'partial' | 'paid'; overdue: boolean
+}
+
+function statusBadge(status: DueRow['status'], overdue: boolean) {
+  if (status === 'paid') {
+    return (
+      <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600">
+        {status}
+      </Badge>
+    )
+  }
+  if (status === 'partial') {
+    return (
+      <Badge variant="secondary" className="bg-amber-500/10 text-amber-600">
+        {status}{overdue ? ' (overdue)' : ''}
+      </Badge>
+    )
+  }
+  // pending / unpaid
+  return (
+    <Badge variant="secondary" className="bg-red-500/10 text-red-600">
+      {status}{overdue ? ' (overdue)' : ''}
+    </Badge>
+  )
 }
 
 export function Dues({ rows }: { rows: DueRow[] }) {
@@ -35,48 +71,117 @@ export function Dues({ rows }: { rows: DueRow[] }) {
   }
 
   return (
-    <div>
-      {msg && <p style={{ color: 'green' }}>{msg}</p>}
-      {receiptId && <p><a href={`/dashboard/receipts/${receiptId}`} target="_blank">View / print receipt →</a></p>}
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr>
-          <th align="left">Student</th><th align="left">Invoice</th><th>Amount</th><th>Paid</th>
-          <th>Balance</th><th>Status</th><th />
-        </tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.invoice_id} style={{ borderTop: '1px solid #eee' }}>
-              <td>{r.student_name}</td><td>{r.title ?? r.invoice_id.slice(0, 8)}</td>
-              <td align="center">{formatMoney(Number(r.amount))}</td>
-              <td align="center">{formatMoney(Number(r.paid))}</td>
-              <td align="center">{formatMoney(Number(r.balance))}</td>
-              <td align="center" style={{ color: r.overdue ? 'crimson' : undefined }}>
-                {r.status}{r.overdue ? ' (overdue)' : ''}
-              </td>
-              <td align="right">
-                {r.status !== 'paid' && <button onClick={() => { setPayFor(r); setAmount(String(r.balance)) }}>Record payment</button>}
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && <tr><td colSpan={7} style={{ color: '#666' }}>No invoices for this batch.</td></tr>}
-        </tbody>
-      </table>
+    <div className="space-y-4">
+      {msg && <p className="text-sm text-emerald-600">{msg}</p>}
+      {receiptId && (
+        <p className="text-sm">
+          <a
+            href={`/dashboard/receipts/${receiptId}`}
+            target="_blank"
+            className="text-primary underline underline-offset-4 hover:opacity-80"
+          >
+            View / print receipt →
+          </a>
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Student</TableHead>
+                <TableHead>Invoice</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
+                <TableHead className="text-right">Balance</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={r.invoice_id}>
+                  <TableCell>{r.student_name}</TableCell>
+                  <TableCell>{r.title ?? r.invoice_id.slice(0, 8)}</TableCell>
+                  <TableCell className="text-right">₹{formatMoney(Number(r.amount))}</TableCell>
+                  <TableCell className="text-right">₹{formatMoney(Number(r.paid))}</TableCell>
+                  <TableCell className="text-right">₹{formatMoney(Number(r.balance))}</TableCell>
+                  <TableCell className="text-center">{statusBadge(r.status, r.overdue)}</TableCell>
+                  <TableCell className="text-right">
+                    {r.status !== 'paid' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { setPayFor(r); setAmount(String(r.balance)) }}
+                      >
+                        Record payment
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
+                    No invoices for this batch.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       {payFor && (
-        <form onSubmit={pay} style={{ marginTop: '1rem', padding: '0.75rem', border: '1px solid #ddd' }}>
-          <strong>Record payment — {payFor.student_name} (balance {formatMoney(Number(payFor.balance))})</strong>
-          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <input required type="number" min="0.01" step="0.01" max={String(payFor.balance)}
-                   value={amount} onChange={(e) => setAmount(e.target.value)} />
-            <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="cash">cash</option><option value="upi">upi</option>
-              <option value="cheque">cheque</option><option value="bank">bank</option><option value="other">other</option>
-            </select>
-            <button type="submit">Save payment</button>
-            <button type="button" onClick={() => setPayFor(null)}>Cancel</button>
-          </div>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Record payment — {payFor.student_name} (balance ₹{formatMoney(Number(payFor.balance))})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <form onSubmit={pay}>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="pay-amount">Amount</Label>
+                  <Input
+                    id="pay-amount"
+                    required
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    max={String(payFor.balance)}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="pay-method">Method</Label>
+                  <select
+                    id="pay-method"
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                  >
+                    <option value="cash">cash</option>
+                    <option value="upi">upi</option>
+                    <option value="cheque">cheque</option>
+                    <option value="bank">bank</option>
+                    <option value="other">other</option>
+                  </select>
+                </div>
+                <Button type="submit">Save payment</Button>
+                <Button type="button" variant="outline" onClick={() => setPayFor(null)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       )}
     </div>
   )

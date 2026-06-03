@@ -2,6 +2,14 @@ import { redirect } from 'next/navigation'
 import { requireProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { TemplateForm } from './template-form'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table'
 
 export default async function TemplatesPage() {
   const profile = await requireProfile()
@@ -11,17 +19,35 @@ export default async function TemplatesPage() {
     .from('marksheet_templates').select('id, name, template_subjects(name, max_marks, pass_marks)').order('created_at')
 
   return (
-    <section>
-      <h1>Marksheet templates</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Marksheet templates</h1>
+        <p className="text-sm text-muted-foreground">Create and manage marksheet templates for your exams.</p>
+      </div>
       <TemplateForm />
-      <ul style={{ listStyle: 'none', padding: 0 }}>
-        {(templates ?? []).map((t: any) => (
-          <li key={t.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid #eee' }}>
-            <strong>{t.name}</strong>: {(t.template_subjects ?? []).map((s: any) => `${s.name} (${s.max_marks}/${s.pass_marks})`).join(', ') || 'no subjects'}
-          </li>
-        ))}
-        {(templates ?? []).length === 0 && <li>No templates yet.</li>}
-      </ul>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Template name</TableHead>
+            <TableHead>Subjects</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {(templates ?? []).map((t: any) => (
+            <TableRow key={t.id}>
+              <TableCell className="font-medium">{t.name}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {(t.template_subjects ?? []).map((s: any) => `${s.name} (${s.max_marks}/${s.pass_marks})`).join(', ') || 'no subjects'}
+              </TableCell>
+            </TableRow>
+          ))}
+          {(templates ?? []).length === 0 && (
+            <TableRow>
+              <TableCell colSpan={2} className="text-muted-foreground">No templates yet.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
     </section>
   )
 }

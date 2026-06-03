@@ -29,8 +29,11 @@ export default async function ConsolidatedPage({ params }: { params: Promise<{ b
   }
 
   return (
-    <section>
-      <h1>Consolidated — {batch.name}</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Consolidated — {batch.name}</h1>
+        <p className="text-sm text-muted-foreground">Attendance summary across all sessions for this batch.</p>
+      </div>
       <ConsolidatedView sessions={sessions} records={records} students={students} batchName={batch.name} />
     </section>
   )

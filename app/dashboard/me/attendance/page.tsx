@@ -3,12 +3,23 @@ import { createClient } from '@/lib/supabase/server'
 import { resolveMyStudents } from '@/lib/portal/my-students'
 import { StudentSwitcher } from '../student-switcher'
 import { buildConsolidated, type Sess, type Rec, type Stu } from '@/lib/attendance/summary'
+import {
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+} from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
 
 export default async function MyAttendancePage({ searchParams }: { searchParams: Promise<{ studentId?: string }> }) {
   await requireProfile()
   const { studentId } = await searchParams
   const mine = await resolveMyStudents()
-  if (mine.length === 0) return <section><h1>Attendance</h1><p>No student linked to your account.</p></section>
+  if (mine.length === 0) return (
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
+      </div>
+      <p className="text-sm text-muted-foreground">No student linked to your account.</p>
+    </section>
+  )
   const current = mine.find((s) => s.id === studentId) ?? mine[0]
 
   const supabase = await createClient()
@@ -24,10 +35,38 @@ export default async function MyAttendancePage({ searchParams }: { searchParams:
   const r = rows[0]
 
   return (
-    <section>
-      <h1>Attendance — {current.name}</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Attendance — {current.name}</h1>
+        <p className="text-sm text-muted-foreground">Summary of attendance records.</p>
+      </div>
       <StudentSwitcher students={mine} current={current.id} />
-      <p>Present: {r.present} · Absent: {r.absent} · Late: {r.late} · % Present: {r.pctPresent === null ? '—' : `${r.pctPresent}%`}</p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Present</TableHead>
+            <TableHead>Absent</TableHead>
+            <TableHead>Late</TableHead>
+            <TableHead>% Present</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>
+              <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white">{r.present}</Badge>
+            </TableCell>
+            <TableCell>
+              <Badge className="bg-red-500 hover:bg-red-600 text-white">{r.absent}</Badge>
+            </TableCell>
+            <TableCell>
+              <Badge className="bg-amber-500 hover:bg-amber-600 text-white">{r.late}</Badge>
+            </TableCell>
+            <TableCell className="font-medium">
+              {r.pctPresent === null ? '—' : `${r.pctPresent}%`}
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </section>
   )
 }

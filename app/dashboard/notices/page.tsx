@@ -2,6 +2,7 @@ import { requireProfile } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { PostForm } from './post-form'
 import { EnablePush } from './enable-push'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 
 export default async function NoticesPage() {
   const profile = await requireProfile()
@@ -11,20 +12,31 @@ export default async function NoticesPage() {
 
   const canPost = profile.role === 'admin' || profile.role === 'teacher'
   return (
-    <section>
-      <h1>Notices</h1>
+    <section className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Notices</h1>
+        <p className="text-sm text-muted-foreground">Announcements and updates for all students.</p>
+      </div>
       <EnablePush />
       {canPost && <PostForm />}
-      <ul style={{ listStyle: 'none', padding: 0 }}>
+      <div className="space-y-3">
         {(notices ?? []).map((n) => (
-          <li key={n.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid #eee' }}>
-            <strong>{n.title}</strong>
-            {n.body && <div style={{ color: '#444' }}>{n.body}</div>}
-            <div style={{ color: '#999', fontSize: 12 }}>{new Date(n.created_at).toLocaleString()}</div>
-          </li>
+          <Card key={n.id}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">{n.title}</CardTitle>
+              <CardDescription>{new Date(n.created_at).toLocaleString()}</CardDescription>
+            </CardHeader>
+            {n.body && (
+              <CardContent>
+                <p className="text-sm text-foreground">{n.body}</p>
+              </CardContent>
+            )}
+          </Card>
         ))}
-        {(notices ?? []).length === 0 && <li>No notices yet.</li>}
-      </ul>
+        {(notices ?? []).length === 0 && (
+          <p className="text-sm text-muted-foreground">No notices yet.</p>
+        )}
+      </div>
     </section>
   )
 }

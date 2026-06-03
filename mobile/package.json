@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.0",
@@ -18,7 +19,6 @@
     "clsx": "^2.1.1",
     "jeep-sqlite": "^2.8.0",
     "lucide-react": "^1.17.0",
-    "myclass": "file:..",
     "pdf-lib": "^1.17.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

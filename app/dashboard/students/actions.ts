@@ -26,10 +26,10 @@ export async function provisionMember(input: ProvisionInput): Promise<{ ok: true
   if (created.data?.user) {
     userId = created.data.user.id
   } else {
-    const { data: list } = await admin.auth.admin.listUsers()
-    const existing = list?.users.find((u) => u.email?.toLowerCase() === email)
-    if (!existing) throw new Error(created.error?.message ?? 'Could not create or find user')
-    userId = existing.id
+    // Exact lookup (service-role-only RPC) — avoids admin.listUsers()'s unfiltered 50-row page.
+    const { data: foundId } = await admin.rpc('user_id_by_email', { p_email: email })
+    if (!foundId) throw new Error(created.error?.message ?? 'Could not create or find user')
+    userId = foundId as string
   }
 
   // Upsert profile; refuse to hijack a user already in another institute.

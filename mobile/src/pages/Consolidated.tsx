@@ -4,10 +4,14 @@ import { useDb } from '@/db/provider'
 import { getBatch, type Batch } from '@/repositories/batches'
 import { listStudentsInBatch } from '@/repositories/students'
 import { listSessions, listRecords } from '@/repositories/attendance'
+import { getSettings, type Settings } from '@/repositories/settings'
 import { buildConsolidated, exportRegister, type ConsolidatedRow, type Sess, type Rec, type Stu } from '@/lib/attendance'
+import { WhatsAppButtons } from '@/components/whatsapp-buttons'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
+
+type Phones = { father: string | null; mother: string | null }
 
 export function Consolidated() {
   const db = useDb()
@@ -17,15 +21,21 @@ export function Consolidated() {
   const [sessions, setSessions] = useState<Sess[]>([])
   const [records, setRecords] = useState<Rec[]>([])
   const [roster, setRoster] = useState<Stu[]>([])
+  const [phoneById, setPhoneById] = useState<Record<string, Phones>>({})
+  const [settings, setSettings] = useState<Settings | null>(null)
 
   useEffect(() => {
     void (async () => {
       setBatch(await getBatch(db, id))
       const students = await listStudentsInBatch(db, id)
       const stu: Stu[] = students.map((s) => ({ id: s.id, name: s.name, roll_no: s.roll_no }))
+      const phones: Record<string, Phones> = {}
+      for (const s of students) phones[s.id] = { father: s.father_phone, mother: s.mother_phone }
       const ss = await listSessions(db, id)
       const rr = await listRecords(db, id)
       setRoster(stu)
+      setPhoneById(phones)
+      setSettings(await getSettings(db))
       setSessions(ss)
       setRecords(rr)
       setRows(buildConsolidated(ss, rr, stu))
@@ -59,6 +69,7 @@ export function Consolidated() {
             <TableHead>Absent</TableHead>
             <TableHead>Late</TableHead>
             <TableHead>% Present</TableHead>
+            <TableHead>Notify</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -69,11 +80,19 @@ export function Consolidated() {
               <TableCell><Badge className="bg-red-500 text-white hover:bg-red-600">{r.absent}</Badge></TableCell>
               <TableCell><Badge className="bg-amber-500 text-white hover:bg-amber-600">{r.late}</Badge></TableCell>
               <TableCell className="font-medium">{r.pctPresent === null ? '—' : `${r.pctPresent}%`}</TableCell>
+              <TableCell>
+                <WhatsAppButtons
+                  father={phoneById[r.id]?.father ?? null}
+                  mother={phoneById[r.id]?.mother ?? null}
+                  countryCode={settings?.country_code ?? '91'}
+                  message={`${settings?.institute_name || 'MyClass'}\nAttendance for ${r.name}\nPresent ${r.present}, Absent ${r.absent}, Late ${r.late} (${r.pctPresent === null ? '—' : `${r.pctPresent}%`} present).`}
+                />
+              </TableCell>
             </TableRow>
           ))}
           {rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground">No students.</TableCell>
+              <TableCell colSpan={6} className="text-center text-muted-foreground">No students.</TableCell>
             </TableRow>
           )}
         </TableBody>

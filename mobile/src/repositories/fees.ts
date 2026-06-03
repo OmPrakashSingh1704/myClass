@@ -60,6 +60,8 @@ export type Due = {
   invoice_id: string
   student_id: string
   student_name: string
+  father_phone: string | null
+  mother_phone: string | null
   title: string | null
   amount: number
   due_date: string | null
@@ -72,10 +74,12 @@ export type Due = {
 /** Invoices for students enrolled in a batch, with paid total + derived status. */
 export async function listDues(db: Db, batchId: string): Promise<Due[]> {
   const rows = await db.query<{
-    invoice_id: string; student_id: string; student_name: string; title: string | null
-    amount: number; due_date: string | null; paid: number
+    invoice_id: string; student_id: string; student_name: string
+    father_phone: string | null; mother_phone: string | null
+    title: string | null; amount: number; due_date: string | null; paid: number
   }>(
-    `select i.id as invoice_id, i.student_id, s.name as student_name, i.title, i.amount, i.due_date,
+    `select i.id as invoice_id, i.student_id, s.name as student_name, s.father_phone, s.mother_phone,
+       i.title, i.amount, i.due_date,
        coalesce((select sum(p.amount) from fee_payments p where p.invoice_id = i.id), 0) as paid
      from fee_invoices i
      join students s on s.id = i.student_id

@@ -3,7 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useDb } from '@/db/provider'
 import { getBatch, type Batch } from '@/repositories/batches'
 import { listPlans, generateInvoices, listDues, recordPayment, type Due, type FeePlan } from '@/repositories/fees'
+import { getSettings, type Settings } from '@/repositories/settings'
 import { formatMoney } from '@/lib/fees'
+import { WhatsAppButtons } from '@/components/whatsapp-buttons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,6 +38,7 @@ export function BatchFees() {
   const [paying, setPaying] = useState<Due | null>(null)
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState('cash')
+  const [settings, setSettings] = useState<Settings | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,6 +46,7 @@ export function BatchFees() {
     setBatch(await getBatch(db, id))
     setPlans(await listPlans(db))
     setDues(await listDues(db, id))
+    setSettings(await getSettings(db))
   }
   useEffect(() => { void reload() }, [db, id])
 
@@ -153,7 +157,17 @@ export function BatchFees() {
               <TableCell>{formatMoney(d.balance)}</TableCell>
               <TableCell><StatusBadge d={d} /></TableCell>
               <TableCell className="text-right">
-                {d.balance > 0 && <Button variant="outline" size="sm" onClick={() => startPay(d)}>Record payment</Button>}
+                <div className="flex items-center justify-end gap-2">
+                  {d.balance > 0 && (
+                    <WhatsAppButtons
+                      father={d.father_phone}
+                      mother={d.mother_phone}
+                      countryCode={settings?.country_code ?? '91'}
+                      message={`${settings?.institute_name || 'MyClass'}\nFee reminder for ${d.student_name}\n${d.title ?? 'Fees'}: pending ${formatMoney(d.balance)} (of ${formatMoney(d.amount)}).`}
+                    />
+                  )}
+                  {d.balance > 0 && <Button variant="outline" size="sm" onClick={() => startPay(d)}>Record payment</Button>}
+                </div>
               </TableCell>
             </TableRow>
           ))}

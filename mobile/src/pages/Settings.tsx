@@ -10,6 +10,7 @@ export function Settings() {
   const db = useDb()
   const [institute, setInstitute] = useState('')
   const [teacher, setTeacher] = useState('')
+  const [countryCode, setCountryCode] = useState('91')
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -17,6 +18,7 @@ export function Settings() {
     getSettings(db).then((s) => {
       setInstitute(s.institute_name)
       setTeacher(s.teacher_name)
+      setCountryCode(s.country_code)
     })
   }, [db])
 
@@ -24,7 +26,11 @@ export function Settings() {
     e.preventDefault()
     setBusy(true)
     setMsg(null)
-    await saveSettings(db, { institute_name: institute.trim(), teacher_name: teacher.trim() })
+    await saveSettings(db, {
+      institute_name: institute.trim(),
+      teacher_name: teacher.trim(),
+      country_code: countryCode.replace(/\D/g, '') || '91',
+    })
     setBusy(false)
     setMsg('Saved.')
   }
@@ -45,6 +51,11 @@ export function Settings() {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="teacher">Your name</Label>
               <Input id="teacher" value={teacher} onChange={(e) => setTeacher(e.target.value)} placeholder="e.g. Asha Sharma" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="cc">WhatsApp country code</Label>
+              <Input id="cc" inputMode="numeric" className="w-32" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} placeholder="91" />
+              <span className="text-xs text-muted-foreground">Digits only (e.g. 91 for India). Added to local numbers when messaging on WhatsApp.</span>
             </div>
             <div className="flex items-center gap-3">
               <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>

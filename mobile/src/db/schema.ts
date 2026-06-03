@@ -130,4 +130,10 @@ export const MIGRATIONS: Migration[] = [
       `create unique index if not exists students_roll_uniq on students(roll_no) where roll_no is not null`,
     ],
   },
+  {
+    version: 3,
+    statements: [
+      `alter table settings add column country_code text not null default '91'`,
+    ],
+  },
 ]

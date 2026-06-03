@@ -3,7 +3,10 @@ import { useParams } from 'react-router-dom'
 import { useDb } from '@/db/provider'
 import { getExam, listExamSubjects, getMarks, saveMarks, type Exam, type ExamSubject } from '@/repositories/exams'
 import { listStudentsInBatch, type Student } from '@/repositories/students'
+import { getSettings, type Settings } from '@/repositories/settings'
 import { downloadMarksheet } from '@/lib/marksheet-pdf'
+import { buildMarksheet } from '@/lib/marksheet'
+import { WhatsAppButtons } from '@/components/whatsapp-buttons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
@@ -17,6 +20,7 @@ export function ExamDetail() {
   const [subjects, setSubjects] = useState<ExamSubject[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [cells, setCells] = useState<Record<string, string>>({})
+  const [settings, setSettings] = useState<Settings | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -26,12 +30,27 @@ export function ExamDetail() {
       setExam(ex)
       setSubjects(await listExamSubjects(db, examId))
       setStudents(ex ? await listStudentsInBatch(db, ex.batch_id) : [])
+      setSettings(await getSettings(db))
       const marks = await getMarks(db, examId)
       const init: Record<string, string> = {}
       for (const m of marks) init[key(m.student_id, m.exam_subject_id)] = String(m.obtained_marks)
       setCells(init)
     })()
   }, [db, examId])
+
+  function marksMessage(student: Student): string {
+    const ms = buildMarksheet(
+      subjects,
+      subjects
+        .map((su) => {
+          const v = cells[key(student.id, su.id)]
+          return v === undefined || v === '' ? null : { exam_subject_id: su.id, obtained_marks: Number(v) }
+        })
+        .filter((m): m is { exam_subject_id: string; obtained_marks: number } => m !== null),
+    )
+    const lines = ms.rows.map((r) => `${r.name}: ${r.obtained ?? '-'}/${r.max}`).join('\n')
+    return `${settings?.institute_name || 'MyClass'}\nMarks for ${student.name} — ${exam?.name ?? ''}\n${lines}\nTotal ${ms.totalObtained}/${ms.totalMax} (${ms.pct === null ? '—' : `${ms.pct}%`}), Grade ${ms.grade}, ${ms.result}`
+  }
 
   async function save() {
     setBusy(true)
@@ -81,13 +100,21 @@ export function ExamDetail() {
                 </TableCell>
               ))}
               <TableCell className="text-right">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => downloadMarksheet(db, examId, { id: st.id, name: st.name, roll_no: st.roll_no, photo_path: st.photo_path })}
-                >
-                  Marksheet
-                </Button>
+                <div className="flex items-center justify-end gap-2">
+                  <WhatsAppButtons
+                    father={st.father_phone}
+                    mother={st.mother_phone}
+                    countryCode={settings?.country_code ?? '91'}
+                    message={marksMessage(st)}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => downloadMarksheet(db, examId, { id: st.id, name: st.name, roll_no: st.roll_no, photo_path: st.photo_path })}
+                  >
+                    Marksheet
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}

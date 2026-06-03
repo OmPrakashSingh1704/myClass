@@ -18,9 +18,9 @@ describe('migrate', () => {
       expect(names).toContain(t)
     }
 
-    expect(await getSettings(db)).toEqual({ institute_name: '', teacher_name: '' })
-    await saveSettings(db, { institute_name: 'Acme Coaching', teacher_name: 'Asha' })
-    expect(await getSettings(db)).toEqual({ institute_name: 'Acme Coaching', teacher_name: 'Asha' })
+    expect(await getSettings(db)).toEqual({ institute_name: '', teacher_name: '', country_code: '91' })
+    await saveSettings(db, { institute_name: 'Acme Coaching', teacher_name: 'Asha', country_code: '1' })
+    expect(await getSettings(db)).toEqual({ institute_name: 'Acme Coaching', teacher_name: 'Asha', country_code: '1' })
 
     const ver = await db.query<{ version: number }>('select max(version) as version from schema_version')
     expect(ver[0].version).toBe(Math.max(...MIGRATIONS.map((m) => m.version)))

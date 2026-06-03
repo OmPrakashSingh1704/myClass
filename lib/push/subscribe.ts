@@ -9,11 +9,21 @@ export async function enablePush(): Promise<string> {
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return 'Notification permission denied.'
 
-  const reg = await navigator.serviceWorker.ready
-  const sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(vapid),
-  })
+  let sub: PushSubscription
+  try {
+    const reg = await navigator.serviceWorker.ready
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(vapid),
+    })
+  } catch (e) {
+    const err = e as { name?: string }
+    if (err?.name === 'NotAllowedError') return 'Notification permission denied.'
+    // AbortError "Registration failed - push service error": the browser could not reach/register
+    // with its push service. Common causes: Brave with Google push disabled, or FCM blocked by a
+    // network/VPN/firewall, or a non-secure origin (use http://localhost, not a LAN IP).
+    return 'Could not register for notifications — your browser’s push service is unavailable. If you use Brave, turn on “Use Google services for push messaging” (brave://settings/privacy) and restart, or try Chrome/Edge.'
+  }
   const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
   if (!json.endpoint || !json.keys) return 'Subscription failed.'
 

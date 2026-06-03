@@ -994,4 +994,5 @@ git commit -m "test(e2e): admin provisions student login -> student portal + rep
 - `buildReportModel` (lib) is the unit-tested mirror of the Edge Function's inline assembly (Deno can't import `@/lib`), as with Phase 4's `partitionResults`.
 - **Provisioning closes the single-member-institute gap** (the invite flow) and enables the two-user e2e.
 - **V1 COMPLETE** after this phase. Post-V1 follow-ups remain: generalize `send-push` for absence/fee-due push to parents; CI e2e; `next lint`; `middleware→proxy`; SW cache; `xlsx` advisory; cross-tenant FK same-tenant checks; report richness; self-service join.
+- **Deferred (Phase 5 adversarial review, not blocking):** `batch_teachers_select` is institute-wide-readable (a Phase 1 choice so ownership is computable), so portal users (and any member) can enumerate batch→teacher mappings — org-structure metadata only, no student PII. Tighten later if undesirable, carefully (ownership helpers rely on reading it). `fee_payments` portal isolation is verified live but not directly asserted in pgTAP (covered indirectly via `fee_invoices` + `is_my_invoice`); add a direct assertion if desired.
 ```

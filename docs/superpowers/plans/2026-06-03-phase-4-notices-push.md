@@ -834,4 +834,18 @@ git commit -m "docs: phase 4 manual web push verification steps"
   multi-member notices and for Phase 5 parent/student onboarding.
 - Carryover follow-ups: wire `test:e2e` into CI, `next lint`, SW cache strategy, `middleware.ts →
   proxy.ts`, `xlsx` advisory, cross-tenant FK same-tenant checks.
+- **Phase 5 carry-items (from final review):**
+  - **Invite/join flow** — the critical unlock: institutes are single-member today, which blocks
+    multi-recipient push fan-out and a real two-user notices e2e. Needed for parents/students.
+  - **Generalize `send-push`** — it's currently hardwired to `notices` + a fixed
+    `url:'/dashboard/notices'`. Absence/fee-due events (Phase 5) need a generalized payload/event
+    param or a second function.
+  - **Shared-device re-subscribe** — a different user re-subscribing the same endpoint hits an RLS
+    error instead of re-homing (parent+student on one phone). Use delete-by-endpoint-then-insert or
+    a service-side re-home.
+- **Minor, deferred (final review):** `partitionResults` (lib) is an intentional mirror of the
+  function's inline prune logic (Deno can't import `@/lib`); its 500-as-"sent" label is cosmetic
+  (the 404/410 prune set is what matters). `notices_update` WITH CHECK re-validates only
+  `institute_id`, so a creator/admin can rewrite `created_by` within their own tenant — intra-tenant
+  authorship nit, not an isolation issue.
 ```

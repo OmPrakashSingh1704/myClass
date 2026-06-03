@@ -7,6 +7,7 @@ import {
   importStudents, type Student, type StudentInput,
 } from '@/repositories/students'
 import { savePhoto, deletePhoto } from '@/lib/photos'
+import { downloadReport } from '@/lib/report-pdf'
 import { downloadTemplate, parseStudentFile, exportRoster } from '@/lib/excel'
 import { StudentAvatar } from '@/components/student-avatar'
 import { Button } from '@/components/ui/button'
@@ -210,6 +211,7 @@ export function BatchDetail() {
               <TableCell>{s.mother_phone}</TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => downloadReport(db, { id: s.id, name: s.name, roll_no: s.roll_no, photo_path: s.photo_path })}>Report</Button>
                   <Button variant="outline" size="sm" onClick={() => startEdit(s)}>Edit</Button>
                   <Button variant="destructive" size="sm" onClick={() => remove(s.id)}>Remove</Button>
                 </div>

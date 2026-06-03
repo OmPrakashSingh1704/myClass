@@ -8,10 +8,13 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync:android": "npm run build && cap sync android",
+    "open:android": "cap open android"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.0",
+    "@capacitor/android": "^8.4.0",
     "@capacitor/core": "^8.4.0",
     "@capacitor/filesystem": "^8.1.2",
     "@radix-ui/react-slot": "^1.2.4",

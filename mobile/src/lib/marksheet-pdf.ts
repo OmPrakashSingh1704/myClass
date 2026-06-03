@@ -4,6 +4,7 @@ import { getExam, listExamSubjects, getMarks } from '@/repositories/exams'
 import { buildMarksheet } from '@/lib/marksheet'
 import { loadPhotoBytes } from '@/lib/photos'
 import { getSettings } from '@/repositories/settings'
+import { saveFile, PDF_MIME } from '@/lib/save-file'
 
 type StudentLite = { id: string; name: string; roll_no: string | null; photo_path: string | null }
 
@@ -56,13 +57,5 @@ export async function downloadMarksheet(db: Db, examId: string, student: Student
   line(`Result: ${ms.result}`, bold)
 
   const pdfBytes = await pdf.save()
-  const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' })
-  const href = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = href
-  a.download = `marksheet-${student.name}.pdf`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(href)
+  await saveFile(`marksheet-${student.name}.pdf`, pdfBytes, PDF_MIME)
 }

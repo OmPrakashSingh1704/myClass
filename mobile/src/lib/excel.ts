@@ -1,18 +1,23 @@
 import * as XLSX from 'xlsx'
 import type { StudentInput } from '@/repositories/students'
+import { saveFile, XLSX_MIME } from '@/lib/save-file'
 
 const HEADERS = ['Name', 'Roll', 'Parent', 'Father phone', 'Mother phone']
 
-export function downloadTemplate(): void {
+function workbookBase64(wb: XLSX.WorkBook): string {
+  return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }) as string
+}
+
+export async function downloadTemplate(): Promise<void> {
   const ws = XLSX.utils.aoa_to_sheet([HEADERS])
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Students')
-  XLSX.writeFile(wb, 'students-template.xlsx')
+  await saveFile('students-template.xlsx', workbookBase64(wb), XLSX_MIME)
 }
 
 type ExportRow = Pick<StudentInput, 'name' | 'roll_no' | 'parent_name' | 'father_phone' | 'mother_phone'>
 
-export function exportRoster(students: ExportRow[], filename: string): void {
+export async function exportRoster(students: ExportRow[], filename: string): Promise<void> {
   const aoa = [
     HEADERS,
     ...students.map((s) => [s.name, s.roll_no ?? '', s.parent_name ?? '', s.father_phone ?? '', s.mother_phone ?? '']),
@@ -20,7 +25,7 @@ export function exportRoster(students: ExportRow[], filename: string): void {
   const ws = XLSX.utils.aoa_to_sheet(aoa)
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Roster')
-  XLSX.writeFile(wb, filename)
+  await saveFile(filename, workbookBase64(wb), XLSX_MIME)
 }
 
 export async function parseStudentFile(file: File): Promise<StudentInput[]> {

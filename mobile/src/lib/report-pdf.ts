@@ -3,6 +3,7 @@ import type { Db } from '@/db/types'
 import { getStudentReport } from '@/repositories/reports'
 import { getSettings } from '@/repositories/settings'
 import { loadPhotoBytes } from '@/lib/photos'
+import { saveFile, PDF_MIME } from '@/lib/save-file'
 
 type StudentLite = { id: string; name: string; roll_no: string | null; photo_path: string | null }
 
@@ -55,13 +56,5 @@ export async function downloadReport(db: Db, student: StudentLite): Promise<void
   line(`${'Total'.padEnd(20)} ${data.feeTotals.amount.toFixed(2).padStart(9)} ${data.feeTotals.paid.toFixed(2).padStart(9)} ${data.feeTotals.balance.toFixed(2).padStart(9)}`, bold)
 
   const pdfBytes = await pdf.save()
-  const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' })
-  const href = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = href
-  a.download = `report-${student.name}.pdf`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(href)
+  await saveFile(`report-${student.name}.pdf`, pdfBytes, PDF_MIME)
 }

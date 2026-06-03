@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { saveFile, XLSX_MIME } from '@/lib/save-file'
 
 export type Status = 'present' | 'absent' | 'late'
 export type Stu = { id: string; name: string; roll_no?: string | null }
@@ -54,7 +55,7 @@ export function buildRegisterMatrix(sessions: Sess[], records: Rec[], students: 
 }
 
 /** Build a wide register .xlsx and trigger a download. Header: roll_no, name, <dates…>, P, A, L. */
-export function exportRegister(sessions: Sess[], records: Rec[], students: Stu[], filename = 'attendance-register.xlsx'): void {
+export async function exportRegister(sessions: Sess[], records: Rec[], students: Stu[], filename = 'attendance-register.xlsx'): Promise<void> {
   const { dates, rows } = buildRegisterMatrix(sessions, records, students)
   const header = ['roll_no', 'name', ...dates, 'P', 'A', 'L']
   const aoa: (string | number)[][] = [header]
@@ -64,5 +65,5 @@ export function exportRegister(sessions: Sess[], records: Rec[], students: Stu[]
   const ws = XLSX.utils.aoa_to_sheet(aoa)
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Register')
-  XLSX.writeFile(wb, filename)
+  await saveFile(filename, XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }) as string, XLSX_MIME)
 }

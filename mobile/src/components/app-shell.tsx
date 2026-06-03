@@ -46,13 +46,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b bg-card px-4 py-3 md:hidden">
+        <header
+          className="flex items-center gap-2 border-b bg-card px-4 py-3 md:hidden"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
+        >
           <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <GraduationCap className="size-4" />
           </div>
           <span className="text-sm font-semibold">MyClass</span>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">
+        <main
+          className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
+        >
           {location.pathname !== '/' && (
             <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={() => navigate(-1)}>
               <ArrowLeft className="size-4" /> Back

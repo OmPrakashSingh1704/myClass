@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
+import { CallButtons } from '@/components/call-buttons'
 import { cn } from '@/lib/utils'
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -70,25 +71,28 @@ export function Attendance() {
 
       <div className="space-y-2">
         {students.map((s) => (
-          <div key={s.id} className="flex items-center justify-between rounded-md border bg-card px-3 py-2">
+          <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2">
             <div className="min-w-0">
               <div className="font-medium">{s.name}</div>
               {s.roll_no && <div className="text-xs text-muted-foreground">Roll {s.roll_no}</div>}
             </div>
-            <div className="flex gap-1.5">
-              {STATUSES.map((st) => (
-                <button
-                  key={st.value}
-                  type="button"
-                  onClick={() => setStatus(s.id, st.value)}
-                  className={cn(
-                    'size-9 rounded-md border text-sm font-semibold transition-colors',
-                    marks[s.id] === st.value ? st.cls : 'border-border text-muted-foreground hover:bg-muted',
-                  )}
-                >
-                  {st.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <CallButtons father={s.father_phone} mother={s.mother_phone} />
+              <div className="flex gap-1.5">
+                {STATUSES.map((st) => (
+                  <button
+                    key={st.value}
+                    type="button"
+                    onClick={() => setStatus(s.id, st.value)}
+                    className={cn(
+                      'size-9 rounded-md border text-sm font-semibold transition-colors',
+                      marks[s.id] === st.value ? st.cls : 'border-border text-muted-foreground hover:bg-muted',
+                    )}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ))}

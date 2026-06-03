@@ -207,8 +207,12 @@ export function BatchDetail() {
               <TableCell>{s.name}</TableCell>
               <TableCell>{s.roll_no}</TableCell>
               <TableCell>{s.parent_name}</TableCell>
-              <TableCell>{s.father_phone}</TableCell>
-              <TableCell>{s.mother_phone}</TableCell>
+              <TableCell>
+                {s.father_phone ? <a className="text-primary underline-offset-4 hover:underline" href={`tel:${s.father_phone}`}>{s.father_phone}</a> : null}
+              </TableCell>
+              <TableCell>
+                {s.mother_phone ? <a className="text-primary underline-offset-4 hover:underline" href={`tel:${s.mother_phone}`}>{s.mother_phone}</a> : null}
+              </TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
                   <Button variant="outline" size="sm" onClick={() => downloadReport(db, { id: s.id, name: s.name, roll_no: s.roll_no, photo_path: s.photo_path })}>Report</Button>
